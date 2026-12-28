@@ -17,3 +17,14 @@ export async function makeVideo({ engine, ep, tl, sound, width, fps = 60, onProg
     video.close(); await output.finalize(); onProgress?.(1, 0); return new Blob(parts, { type: 'video/mp4' });
   } catch (e) { await output.cancel().catch(() => {}); throw e; }
 }
+/** A small copy of a video for the writer to watch, which only looks at 3 frames a second anyway. A phone drops the connection on a big one. Gives back the video itself when this device can't convert it. */
+export async function shrink(file, onProgress) {
+  let input; try {
+    if (!(await MB.canEncodeAudio('aac', { numberOfChannels: 1, sampleRate: 48000, bitrate: 64000 }).catch(() => false))) (await import('./lib/aac-encoder.js')).registerAacEncoder();
+    input = new MB.Input({ formats: MB.ALL_FORMATS, source: new MB.BlobSource(file) }); const v = await input.getPrimaryVideoTrack(), long = await input.computeDuration(), target = new MB.BufferTarget(), output = new MB.Output({ format: new MB.Mp4OutputFormat(), target });
+    const wide = v.displayWidth > v.displayHeight, side = Math.min(854, wide ? v.displayWidth : v.displayHeight) & ~1, sound = !!(await input.getPrimaryAudioTrack());
+    const c = await MB.Conversion.init({ input, output, video: { [wide ? 'width' : 'height']: side, frameRate: 12, bitrate: Math.round(Math.min(7e5, 6e7 / long)), forceTranscode: true }, audio: { codec: 'aac', numberOfChannels: 1, sampleRate: 48000, bitrate: 64000, forceTranscode: true } });
+    if (!c.isValid || (sound && c.discardedTracks.some((d) => d.track.type === 'audio'))) return file; c.onProgress = onProgress; await c.execute();
+    const small = new Blob([target.buffer], { type: 'video/mp4' }); return small.size < file.size ? small : file;
+  } catch (e) { console.warn('The video stays as it is.', e); return file; } finally { input?.dispose?.(); }
+}

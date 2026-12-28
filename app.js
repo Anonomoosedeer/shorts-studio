@@ -4,7 +4,7 @@ import { STOCK } from './stock.js';
 import { buildTimeline, takeKey, envelope, outroLine } from './timeline.js';
 import { VOICES, speak, tell, passages, warm, stopVoices, castVoices } from './voices.js';
 import { MUSIC, SOUNDS, SR, mixSound } from './sound.js';
-import { canExport, makeVideo } from './export.js';
+import { canExport, makeVideo, shrink } from './export.js';
 import { MARKS, inspect, meter, cutsOf, openFile, hear, decide, readReview } from './review.js';
 import { openSound, findLines } from './own-voice.js';
 import { recall, keep, tidy, keepFilm, getFilm, dropFilm, filmList } from './shelf.js';
@@ -338,9 +338,12 @@ $('likelink').oninput = () => {
 $('likefile').onchange = () => {
   const f = $('likefile').files[0]; $('likefile').value = ''; if (!f) return; if (!sample) return askKey('To have a video watched, turn on the writer first.');
   guard([$('likefile'), $('likeoff'), $('write'), $('ideas'), $('lineadd')], async () => {
-    const video = asVideo(f); playLike(h('video', { controls: true, playsInline: true })); $('likeplay').firstChild.src = likeUrl = URL.createObjectURL(f); likeSay('Sending the video.');
-    const a = await ask(watchLike(W.abilities(), learned), { images: [video], best: true, word: 'Watching the video.', say: likeSay }), got = cleanLike(a); if (!got) throw new Error('No notes came back. Try again.');
+    asVideo(f, 1e9); let lock = null, on = true; navigator.wakeLock?.request('screen').then((l) => { if (on) lock = l; else l.release(); }).catch(() => {}); try {
+    playLike(h('video', { controls: true, playsInline: true })); $('likeplay').firstChild.src = likeUrl = URL.createObjectURL(f); likeSay('Making a small copy to send. Keep this page open.');
+    const video = asVideo(await shrink(f, (p) => likeSay(`Making a small copy to send, ${Math.round(p * 100)}%. Keep this page open.`))), mb = (video.size / 1e6).toFixed(1); likeSay(`Sending ${mb} MB. Keep this page open.`);
+    const a = await ask(watchLike(W.abilities(), learned), { images: [video], best: true, word: 'Watching the video.', say: likeSay }).catch((e) => { if (e?.code === 'upstream_error') e.message = `${e.message} The video sent was ${mb} MB.`; throw e; }), got = cleanLike(a); if (!got) throw new Error('No notes came back. Try again.');
     like = got; mem.set('like', like); showLike(); const had = learned, n = (keepLearned(a.learned), ['story', 'pictures'].flatMap((k) => learned[k].filter((x) => !had[k].includes(x))).length); showLearned(); likeSay(`Watched.${n ? ` The studio learned or sharpened ${n} ${n === 1 ? 'thing' : 'things'} for all your stories.` : ''} Say what your story is about, or leave that empty, and press Write it.`);
+    } finally { on = false; lock?.release().catch(() => {}); }
   }, likeSay);
 };
 for (const k of ['look', 'story', 'effects']) $('like-' + k).oninput = (v) => { like[k] = v.target.value; mem.set('like', like); };
