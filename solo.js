@@ -8,6 +8,12 @@ export const toDevice = { async save({ filename, data }) {
   if (touch() && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e?.name === 'AbortError') throw { code: 'declined' }; /* the tap is too long ago, or no app takes it: download instead */ } }
   const a = document.createElement('a'), u = URL.createObjectURL(file); a.href = u; a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
 } };
+/** Several files at once: one share sheet on a phone or tablet, one download after the other on a computer. */
+export async function allToDevice(files) {
+  if (touch() && navigator.canShare?.({ files })) { try { await navigator.share({ files }); return true; } catch (e) { if (e?.name === 'AbortError') return false; } }
+  for (const f of files) { const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); await new Promise((r) => setTimeout(r, 350)); }
+  return true;
+}
 const AV = 'shorts-studio-avatars';
 const toText = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); });
 const toBlob = async (u) => (await fetch(u)).blob();

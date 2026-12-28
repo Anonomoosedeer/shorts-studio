@@ -4,12 +4,14 @@ import { VOICES } from './voices.js';
 import { SOUNDS, MUSIC } from './sound.js';
 import { INK } from './manual.js';
 import { HERO, describe } from './pack.js';
-import { BUILT, VOCAB, cleanPlace } from './design.js';
+import { BUILT, VOCAB, cleanPlace, cleanAdded } from './design.js';
 import { MOODS } from './moods.js';
 import { ZOO, CREATURES, MONSTERS, PARTS, cleanCreature } from './creatures.js';
 import { POWERS, POWER_NAMES } from './power-list.js';
+import { FIGHTS, FIGHT_NAMES, FIGHT_HELP, isFight } from './fight-list.js';
 import { cleanThing, THING_SHAPES, THING_FEEL } from './things.js';
 import { STARTERS } from './starters.js';
+import { LAVA, HIDE } from './gold.js';
 const SFX = Object.keys(SOUNDS), VO = Object.keys(VOICES), list = (a) => a.join(', ');
 const str = (v, n, d = '') => (typeof v === 'string' || typeof v === 'number' ? String(v).replace(/\s+/g, ' ').trim().slice(0, n) : d);
 const one = (v, a, d) => { const s = String(v ?? '').toLowerCase().trim(); return a.includes(s) ? s : a.find((x) => s && (s.includes(x) || x.includes(s))) || d; };
@@ -28,12 +30,14 @@ const cleanSet = (o, clean, taken, max) => { const out = {}; for (const [k, v] o
 export const cleanCreatures = (o) => cleanSet(o, cleanCreature, [...CREATURES, ...WORDS.thing, 'robot', 'ghost', 'stagehand'], 6), cleanThings = (o) => cleanSet(o, cleanThing, [...WORDS.thing, ...CREATURES], 8);
 const kindOf = (v, own = {}) => { const s = placeName(v); if (!s || s === 'person' || s === 'human') return undefined; if (['robot', 'ghost', 'stagehand'].includes(s) || own[s] || ZOO[s]) return s; return CREATURES.filter((k) => s.split(' ').includes(k) || s.includes(k)).sort((a, b) => b.length - a.length)[0]; };
 function cleanPowers(v, ids, names) { const who = (x) => (ids.includes(x) ? x : names.includes(placeName(x)) ? placeName(x) : undefined); return arr(v).slice(0, 4).map((p) => { const power = one(p?.power, POWER_NAMES, null), by = who(p?.by); if (!power || !by) return null; const t = String(p.to ?? '').toLowerCase().trim(), to = who(p.to) || ([...WORDS.spot, 'sky', 'camera', 'away'].includes(t) ? t : undefined); return tidy({ power, by, to: to === by ? undefined : to, at: p.at === undefined ? undefined : num(p.at, 0, 0.9), end: p.end === undefined ? undefined : num(p.end, 0.1, 1), color: hex(p.color) }); }).filter(Boolean); }
+/** A fight move needs somebody who does it and, except for a solo one, somebody else. Both have to be in the picture. */
+function cleanFight(v, here) { if (!v || typeof v !== 'object') return undefined; const move = one(v.move, FIGHT_NAMES, null), by = here.includes(v.by) ? v.by : undefined, to = here.includes(v.to) && v.to !== by ? v.to : undefined; return move && by && (to || FIGHTS[move].solo) ? tidy({ move, by, to, at: v.at ? num(v.at, 0, 0.6) : undefined, slow: v.slow === false ? false : undefined, color: hex(v.color), color2: hex(v.color2) }) : undefined; }
 export function cleanShot(s, show, ep) {
   const ids = ep.cast.map((c) => c.id), base = { lines: cleanLines(s?.lines, ids), sound: SFX.includes(s?.sound) ? s.sound : undefined, pause: s?.pause === undefined ? undefined : num(s.pause, 0, 3), seconds: s?.seconds === undefined ? undefined : num(s.seconds, 0.6, 5) };
   if (show === 'town') {
-    const actor = (a) => tidy({ who: a?.who, spot: one(a?.spot, WORDS.spot, 'center'), face: one(a?.face, WORDS.face, 'camera'), do: one(a?.do, WORDS.do, 'stand'), mood: one(a?.mood, WORDS.mood, 'happy'), on: ids.includes(a?.on) && a.on !== a.who ? a.on : undefined, stay: a?.stay ? true : undefined, lift: a?.lift ? num(a.lift, -1.2, 7) : undefined, size: a?.size && +a.size !== 1 ? num(a.size, 0.12, 2.6) : undefined, depth: a?.depth ? num(a.depth, -6, 2) : undefined, tag: str(a?.tag, 14) || undefined, tagColor: hex(a?.tagColor), then: a?.then ? tidy({ at: a.then.at === undefined ? undefined : num(a.then.at, 0.05, 0.95), do: a.then.do ? one(a.then.do, WORDS.do) : undefined, mood: a.then.mood ? one(a.then.mood, WORDS.mood) : undefined, face: a.then.face ? one(a.then.face, WORDS.face) : undefined, spot: a.then.spot ? one(a.then.spot, WORDS.spot) : undefined, poof: a.then.poof ? true : undefined, size: a.then.size ? num(a.then.size, 0.02, 2.2) : undefined }) : undefined });
+    const actor = (a) => tidy({ who: a?.who, spot: one(a?.spot, WORDS.spot, 'center'), face: one(a?.face, WORDS.face, 'camera'), do: one(a?.do, WORDS.do, 'stand'), mood: one(a?.mood, WORDS.mood, 'happy'), on: ids.includes(a?.on) && a.on !== a.who ? a.on : undefined, back: a?.on && a?.back ? true : undefined, stay: a?.stay ? true : undefined, lift: a?.lift ? num(a.lift, -1.2, 7) : undefined, size: a?.size && +a.size !== 1 ? num(a.size, 0.12, 2.6) : undefined, depth: a?.depth ? num(a.depth, -6, 2) : undefined, tag: str(a?.tag, 14) || undefined, tagColor: hex(a?.tagColor), then: a?.then ? tidy({ at: a.then.at === undefined ? undefined : num(a.then.at, 0.05, 0.95), do: a.then.do ? one(a.then.do, WORDS.do) : undefined, mood: a.then.mood ? one(a.then.mood, WORDS.mood) : undefined, face: a.then.face ? one(a.then.face, WORDS.face) : undefined, spot: a.then.spot ? one(a.then.spot, WORDS.spot) : undefined, poof: a.then.poof ? true : undefined, size: a.then.size ? num(a.then.size, 0.02, 2.2) : undefined }) : undefined });
     const seen = new Set(); return tidy({ place: s?.place === 'my set' ? 'my set' : ep.places?.[placeName(s?.place)] ? placeName(s.place) : one(s?.place, WORDS.place, 'street'), time: one(s?.time, WORDS.time, 'day'), camera: one(s?.camera, WORDS.camera, 'group'), move: one(s?.move, WORDS.move, 'in'), focus: ids.includes(s?.focus) ? s.focus : undefined, effect: one(s?.effect, WORDS.effect, 'none'), crowd: s?.crowd ? num(s.crowd, 0, 8) : undefined, crowdDo: s?.crowdDo ? one(s.crowdDo, WORDS.do, 'stand') : undefined, crowdMood: s?.crowdMood ? one(s.crowdMood, WORDS.mood, 'flat') : undefined, crowdMess: s?.crowdMess ? true : undefined, crowdNear: s?.crowdNear ? num(s.crowdNear, -1, 1) : undefined, glow: s?.glow ? one(s.glow, WORDS.glow, 'green') : undefined, music: s?.music ? one(s.music, MUSIC, 'playful') : undefined, tight: s?.tight ? num(s.tight, 0.6, 1.3) : undefined, cut: s?.cut === false ? false : undefined, badge: s?.badge?.text ? tidy({ text: str(s.badge.text, 16), from: s.badge.from === undefined ? undefined : num(s.badge.from, -1e6, 1e6), to: s.badge.to === undefined ? undefined : num(s.badge.to, -1e6, 1e6), color: hex(s.badge.color) }) : undefined, actors: arr(s?.actors).filter((a) => ids.includes(a?.who) && !seen.has(a.who) && seen.add(a.who)).slice(0, 4).map(actor),
-      powers: cleanPowers(s?.powers, ids, arr(s?.props).map((p) => placeName(p?.thing))), props: arr(s?.props).slice(0, 5).map((p) => { const own = placeName(p?.thing), all = [...WORDS.thing, ...WORDS.animal], t = ep.things?.[own] || ep.creatures?.[own] ? own : one(p?.thing, all, null), live = ZOO[t] || ep.creatures?.[t]; return t && tidy({ thing: t, at: one(p.at, WORDS.at, 'right'), size: p.size ? one(p.size, WORDS.size, 'normal') : undefined, act: p.act ? one(p.act, WORDS.act, 'still') : undefined, color: hex(p.color), text: str(p.text, 28) || undefined, by: ids.includes(p.by) ? p.by : undefined, key: p.key ? true : undefined, how: p.how === 'head' ? 'head' : undefined, hat: live ? hex(p.hat) : undefined, do: live && p.do ? one(p.do, WORDS.do) : undefined, mood: live && p.mood ? one(p.mood, WORDS.mood) : undefined }); }).filter(Boolean), ...base });
+      fight: cleanFight(s?.fight, arr(s?.actors).map((a) => a?.who).filter((x) => ids.includes(x))), powers: cleanFight(s?.fight, arr(s?.actors).map((a) => a?.who).filter((x) => ids.includes(x))) ? undefined : cleanPowers(s?.powers, ids, arr(s?.props).map((p) => placeName(p?.thing))), props: arr(s?.props).slice(0, 5).map((p) => { const own = placeName(p?.thing), all = [...WORDS.thing, ...WORDS.animal], t = ep.things?.[own] || ep.creatures?.[own] ? own : one(p?.thing, all, null), live = ZOO[t] || ep.creatures?.[t]; return t && tidy({ thing: t, at: one(p.at, WORDS.at, 'right'), size: p.size ? one(p.size, WORDS.size, 'normal') : undefined, act: p.act ? one(p.act, WORDS.act, 'still') : undefined, color: hex(p.color), text: str(p.text, 28) || undefined, by: ids.includes(p.by) ? p.by : undefined, key: p.key ? true : undefined, how: p.how === 'head' ? 'head' : undefined, hat: live ? hex(p.hat) : undefined, do: live && p.do ? one(p.do, WORDS.do) : undefined, mood: live && p.mood ? one(p.mood, WORDS.mood) : undefined }); }).filter(Boolean), ...base });
   }
   const names = Object.keys(ep.objects || {}); const at = (v) => (v === undefined ? undefined : num(v, 0, 1));
   return tidy({ fig: str(s?.fig, 30), draw: arr(s?.draw).filter((d) => names.includes(d?.object)).slice(0, 5).map((d) => tidy({ object: d.object, x: num(d.x, -200, 1200, 500), y: num(d.y, -200, 1000, 420), scale: num(d.scale, 0.08, 3, 0.7), rotate: num(d.rotate, -360, 360, 0), enter: ['pop', 'drop', 'slide'].includes(d.enter) ? d.enter : undefined, at: at(d.at), count: d.count ? num(d.count, 1, 24) : undefined, hide: arr(d.hide).map(String), show: arr(d.show).map(String) })),
@@ -52,10 +56,10 @@ export function cleanCover(c, ep) {
 }
 export function cleanEpisode(e, show) {
   const ep = { show, title: str(e?.title, 95) || 'Untitled', bigTitle: arr(e?.bigTitle).map((x) => str(x, 20)).filter(Boolean).slice(0, 2), accent: hex(e?.accent), music: one(e?.music, MUSIC, show === 'town' ? 'playful' : 'march'), description: typeof e?.description === 'string' ? e.description.slice(0, 900).trim() : '', hashtags: arr(e?.hashtags).map((h) => str(h, 28).replace(/[^\p{L}\p{N}_]/gu, '')).filter(Boolean).slice(0, 5) };
-  const ids = new Set(); if (show === 'town') { ep.creatures = cleanCreatures(e?.creatures); ep.things = cleanThings(e?.things); if (!ep.creatures) delete ep.creatures; if (!ep.things) delete ep.things; } ep.cast = arr(e?.cast).slice(0, 8).map((c, i) => { let id = str(c?.id, 24).toLowerCase().replace(/[^a-z0-9]/g, '') || 'c' + i; while (ids.has(id)) id += i; ids.add(id); const b = { was: c?.id, id, name: str(c?.name, 24) || id, voice: VO.includes(c?.voice) ? c.voice : show === 'town' ? 'woman' : 'man', speed: c?.speed ? num(c.speed, 0.7, 1.4) : undefined, pitch: c?.pitch ? num(c.pitch, 0.7, 1.4) : undefined }; if (show !== 'town') return tidy(b); return tidy({ ...b, kind: kindOf(c?.kind, ep.creatures), build: one(c?.build, WORDS.build, 'adult'), skin: hex(c?.skin) || one(c?.skin, ['light', 'peach', 'tan', 'brown', 'dark', 'deep', 'green', 'blue'], 'peach'), hair: one(c?.hair, WORDS.hair, 'short'), hairColor: hex(c?.hairColor), outfit: one(c?.outfit, WORDS.outfit, 'tee'), pattern: ['plaid', 'stripes', 'knit'].includes(c?.pattern) ? c.pattern : undefined, accent: hex(c?.accent), logo: WORDS.logo.includes(c?.logo) ? c.logo : undefined, top: hex(c?.top), bottom: hex(c?.bottom), shoes: hex(c?.shoes), hat: hex(c?.hat), eyes: hex(c?.eyes), extras: arr(c?.extras).filter((x) => WORDS.extra.includes(x)) }); });
-  if (show === 'town') { ep.places = cleanPlaces(e?.places); if (!ep.places) delete ep.places; if (e?.clean) ep.clean = true; if (e?.mute?.voice || e?.mute?.music) ep.mute = tidy({ voice: e.mute.voice ? true : undefined, music: e.mute.music ? true : undefined }); }
+  const ids = new Set(); if (show === 'town') { ep.creatures = cleanCreatures(e?.creatures); ep.things = cleanThings(e?.things); if (!ep.creatures) delete ep.creatures; if (!ep.things) delete ep.things; } ep.cast = arr(e?.cast).slice(0, 8).map((c, i) => { let id = str(c?.id, 24).toLowerCase().replace(/[^a-z0-9]/g, '') || 'c' + i; while (ids.has(id)) id += i; ids.add(id); const b = { was: c?.id, id, name: str(c?.name, 24) || id, voice: VO.includes(c?.voice) ? c.voice : show === 'town' ? 'woman' : 'man', speed: c?.speed ? num(c.speed, 0.7, 1.4) : undefined, pitch: c?.pitch ? num(c.pitch, 0.7, 1.4) : undefined, file: /^[a-z0-9]{4,16}$/.test(c?.file || '') ? c.file : undefined, fast: c?.file && c.fast ? num(c.fast, 0.8, 1.5) : undefined }; if (show !== 'town') return tidy(b); return tidy({ ...b, kind: kindOf(c?.kind, ep.creatures), build: one(c?.build, WORDS.build, 'adult'), skin: hex(c?.skin) || one(c?.skin, ['light', 'peach', 'tan', 'brown', 'dark', 'deep', 'green', 'blue'], 'peach'), hair: one(c?.hair, WORDS.hair, 'short'), hairColor: hex(c?.hairColor), outfit: one(c?.outfit, WORDS.outfit, 'tee'), pattern: ['plaid', 'stripes', 'knit'].includes(c?.pattern) ? c.pattern : undefined, accent: hex(c?.accent), logo: WORDS.logo.includes(c?.logo) ? c.logo : undefined, top: hex(c?.top), bottom: hex(c?.bottom), shoes: hex(c?.shoes), hat: hex(c?.hat), eyes: hex(c?.eyes), extras: arr(c?.extras).filter((x) => WORDS.extra.includes(x)) }); });
+  if (show === 'town') { ep.places = cleanPlaces(e?.places); if (!ep.places) delete ep.places; const dress = Object.fromEntries(Object.entries(e?.dress && typeof e.dress === 'object' ? e.dress : {}).filter(([n]) => ep.places?.[n] || WORDS.place.includes(n)).map(([n, d]) => [n, cleanAdded(d)]).filter(([, d]) => d)); if (Object.keys(dress).length) ep.dress = dress; if (e?.clean) ep.clean = true; if (e?.mute?.voice || e?.mute?.music) ep.mute = tidy({ voice: e.mute.voice ? true : undefined, music: e.mute.music ? true : undefined }); }
   if (!ep.cast.length) ep.cast = [{ id: 'host', name: 'Narrator', voice: 'man' }]; const map = new Map(ep.cast.map((c) => [c.was, c.id])); ep.cast.forEach((c) => delete c.was);
-  const fixIds = (s) => { const f = (v) => map.get(v) ?? v; const q = structuredClone(s || {}); arr(q.lines).forEach((l) => l && (l.who = f(l.who))); arr(q.actors).forEach((a) => { if (a) { a.who = f(a.who); if (a.on) a.on = f(a.on); } }); arr(q.props).forEach((p) => p?.by && (p.by = f(p.by))); arr(q.powers).forEach((p) => { if (p) { p.by = f(p.by); if (p.to) p.to = f(p.to); } }); q.focus = f(q.focus); return q; };
+  const fixIds = (s) => { const f = (v) => map.get(v) ?? v; const q = structuredClone(s || {}); arr(q.lines).forEach((l) => l && (l.who = f(l.who))); arr(q.actors).forEach((a) => { if (a) { a.who = f(a.who); if (a.on) a.on = f(a.on); } }); arr(q.props).forEach((p) => p?.by && (p.by = f(p.by))); arr(q.powers).forEach((p) => { if (p) { p.by = f(p.by); if (p.to) p.to = f(p.to); } }); if (q.fight) { q.fight.by = f(q.fight.by); if (q.fight.to) q.fight.to = f(q.fight.to); } q.focus = f(q.focus); return q; };
   if (show === 'manual') { ep.objects = cleanObjects(e?.objects); ep.sources = arr(e?.sources).filter((s) => /^https?:\/\//.test(s?.url || '')).slice(0, 8).map((s) => ({ title: str(s.title, 110) || s.url, url: s.url })); }
   ep.shots = arr(e?.shots).filter((s) => s && typeof s === 'object').slice(0, 160).map((s) => cleanShot(fixIds(s), show, ep)).filter((s) => s.lines.length || s.actors?.length || s.props?.length || s.draw?.length || s.big || s.timeline);
   if (ep.shots.length < 3) throw new Error('The script came back too short. Try again.'); const cv = cleanCover(e?.cover?.place ? { ...fixIds(e.cover), lines: [] } : e?.cover, ep); if (cv) ep.cover = cv; return tidy(ep);
@@ -66,131 +70,91 @@ export function cleanEpisode(e, show) {
 // in-this-town-story skill (github.com/viewgum/in-this-town-story-skill, CC BY 4.0), reworded and fitted to this studio.
 // The narrator says about 4.5 words a second (measured). Silent shots add a few seconds. "three" stays under the 3 minutes a YouTube Short may be.
 export const SIZES = {
-  short: { secs: '60', words: [220, 270], lines: '30 to 38', others: 'Two to six' },
+  short: { secs: '60', words: [220, 270], lines: '20 to 26', others: 'Two to six' },
   long: { secs: '90', words: [370, 430], lines: '34 to 42', others: 'Three to seven' },
-  two: { secs: '120', words: [490, 550], lines: '54 to 62', others: 'Four to seven', deep: true },
-  three: { secs: '150', words: [620, 680], lines: '66 to 76', others: 'Four to seven', deep: true },
+  two: { secs: '120', words: [490, 550], lines: '44 to 52', others: 'Four to seven', deep: true },
+  three: { secs: '150', words: [620, 680], lines: '56 to 66', others: 'Four to seven', deep: true },
 };
 export const isDeep = (len) => !!SIZES[len].deep;
 const span = (len) => SIZES[len].words.join(' to ');
-const RULE_TEST = `THE RULE has to pass all five:
-1. One sentence a child gets the first time, starting "In this town,", 8 to 12 words.
-2. You can SEE it happen to a person. No explaining.
-3. It costs something, and the cost has a number or a clock in it.
-4. Its exact wording leaves one honest gap that somebody can use at the end.
-5. The first picture makes you ask what happens when it goes wrong.`;
-const senseFor = (deep) => `IT HAS TO MAKE SENSE. This comes before funny, clever or original. A ten year old hears it once, fast, with no way to go back. If they get lost for one line, they swipe.
-${deep ? '- One rule and one main person, from start to end. No second rule, no exceptions, no power that was not explained near the start. The problem has two halves, and the first half CAUSES the second.' : '- One rule, one main person, one problem, one plan, one twist. No second rule, no exceptions, no power that was not explained near the start.'}
-- Say the rule in the simplest words there are. Then show it happen twice in the same simple way: somebody does it, and this is what happens. Only then make a joke with it.
-- At every moment the listener can say what the narrator wants, what's in the way, and what the narrator will try next.
-- Each line happens BECAUSE of the one before. Say the joining word out loud: so, but, because, then, until, that's why. Don't leave a step for the listener to work out.
-- Say who somebody is the first time we hear of them: "my neighbor Kevin". Say what something is for before it matters.
-- Everything used at the end was shown near the start, in plain words. Everything shown near the start is used.
-- Say the twist out loud in one or two plain sentences, with the reason: "If he ever finished saying it, it would disappear." The listener should never have to guess what just happened.
-- No random jokes. A joke is the rule doing its job, or the narrator's plan going wrong.
-- THE RETELL TEST: tell the whole story in ${deep ? 'seven plain sentences that start with "In this town", "But one day", "So", "It worked, but", "Then", "Until" and "It turned out"' : 'five plain sentences that start with "In this town", "But one day", "So", "Then" and "It turned out"'}. If a sentence needs a side explanation, that part is wrong. Make the story simpler, not the explanation longer.`;
-const SENSE = senseFor(false);
-/** What a story of two minutes or more has that a one minute story has no room for. */
-const DEEP = `THIS IS A LONGER EPISODE. It is a BIGGER story, not a slower one. Never stretch a one minute story with more examples or more talk. The extra time goes to these:
-- A TURN IN THE MIDDLE, at about half way. The narrator's plan works. For one moment everything is fine. And because it worked, the same rule now makes a bigger problem, with a new clock. It must follow from the rule, so a viewer thinks "oh no, of course".
-- A SECOND PERSON who wants something of their own, and it gets in the narrator's way for a good reason. We meet them early, they change what happens, and they get their own small ending. They are never just a villain.
-- TWO QUESTIONS. The small one is answered at the turn in the middle, and the answer makes the big one bigger. The big one waits until near the end.
-- TRIES THAT CHANGE THINGS. Three or four. After each one something is different: a thing is lost, somebody finds out, there is less time. Never the same try twice.
-- ONE QUIET SCENE, just before the idea. Two people, a few lines, no jokes. We learn why it matters so much to one of them.
-- A NEW REASON TO STAY about every 25 seconds: somebody finds something out, a door closes, a clock gets shorter. If you could cut a stretch of 25 seconds and still follow the story, cut it and put something there that matters.
-- SMALL THINGS THAT COME BACK. Three plants, each hidden in a line that is doing another job. One pays off in the middle, two at the end.
-Every link is still said out loud. More happens, but nobody ever gets lost.`;
-const mysteryFor = (deep) => `ONE ${deep ? 'BIG ' : ''}QUESTION keeps them watching. Early on, somebody does one thing we don't understand yet, and the narrator says so in plain words: "And then he stops. He never says the rest. I thought he just forgot."
-- The narrator has a simple wrong idea about it, and it makes sense at the time.
-- The clue is shown clearly, so the answer feels fair.
-- Near the end, the answer comes in plain words, and it is kinder than the wrong idea.
-${deep ? '- The small question is answered in the middle. This big one stays open until near the end.' : '- Only one of these in a story.'}`;
-const MYSTERY = mysteryFor(false);
-const PULL = `KEEP IT MOVING. One problem gets worse in clear steps: the water is outside, then at the door, then we're on the roof. Two or three tries, each one simple, each one failing for a reason the listener already knows. Never two problems at once.`;
-const QUICK = `GET GOING. The slowest stories spend half their time explaining.
-- The rule gets one sentence, and at most ONE more to explain it, in the whole story. If you need "but it only counts if", "you can also" or "unless", the rule is too complicated: pick a simpler one.
-- By the tenth line we know the rule, two people it happened to, who I am, and the odd thing I don't understand.
-- Tell a try as what I did and why it failed, joined with "so" and "but". Never number them: no "try one", "try two", "plan B".
-- ONE SIGHT nobody has ever seen, that the story can't do without, and that makes a stranger stop scrolling: a dad's giant underpants on a line in front of a burning bakery, a mayor on stilts under a long coat. It belongs to the climax, and you could draw it.`;
+const RULE_TEST = `THE RULE: one sentence a child gets the first time, 8 to 12 words, starting "In this town,". You can SEE it happen to a body or a thing. It can go badly wrong, and you want to know how. It touches something every family has.`;
+/** What the story is for. Everything else in the prompts serves this. */
+const HEART = (deep) => `TELL A STORY. A rule is not a story, and neither is a list of tries. A story is somebody we like who wants one thing badly, and what it costs them to go after it. These come first:
+- WANT. In the first ten lines we know what the narrator wants, and it hurts a little that they don't have it. "In eleven years, they've never had dinner together. Not once." Not "I wanted to help".
+- THE NARRATOR STARTS IT. The trouble comes from something they did: a lie, a dare, a shortcut, a kind thing done the wrong way. Bad luck is never the reason.
+- REAL DANGER. By the middle, somebody we love can be lost, right now, where we can see it: the ice cracks, the bus is coming, the last inch is going. A bad mark or an angry neighbour is not enough.
+- ONE THING LEADS TO THE NEXT. Between any two moments you can say "and because of that" or "but then". Never "and then also". If two scenes could swap places, one of them doesn't belong.
+- THE CHOICE. At the worst moment the narrator can save one thing they want by giving up another. They choose, fast, with their hands, not with a speech. That choice is what people remember.
+- THE TURN. One thing we laughed at early on comes back and means something else, so the listener's stomach drops. Best of all: the person who looked weak, silly or cold was doing it out of love the whole time. Show it with one object or one line of talk, and make sure everybody gets it: the listener has to be able to say in one sentence what the narrator just found out.
+- SHOW THE FEELING. "She didn't even yell at me. She just picked me up and held on tight" is stronger than "I was so scared".${deep ? `
+THIS IS A LONGER EPISODE, so it is a BIGGER story, never a slower one:
+- HALF WAY, A PLAN WORKS. One good moment. And because it worked, the same rule now does something far worse. The viewer thinks "oh no, of course".
+- A SECOND PERSON wants something of their own that gets in the way, for a good reason. They change what happens, and they get their own small ending.
+- ONE QUIET SCENE just before the end: two people, four lines, no jokes, the loudest thing in the story.
+- About every 20 seconds a door closes, somebody finds out, or the danger takes a step nearer.` : ''}`;
+const VOICE = (deep) => `THE VOICE. A kid tells you what happened to them, out loud, from start to finish, the way you'd tell a friend a really good true story. It FLOWS. That matters more than any single joke.
+- WHOLE SENTENCES THAT HOLD HANDS. Most lines are one full sentence of 10 to 20 words, with who, what and why in it, joined with the words people really use: so, because, but, when, until, and then, which, even though. "I didn't want them to see the ducks, so I kicked my cushion into the pond and ran over to play."
+- EACH LINE PICKS UP WHERE THE LAST ONE STOPPED. It answers what the listener is wondering right now, and it uses something from the line before: the same person, thing, place or moment. Whenever the place, the day or the person changes, say so in the line itself: "Then one Friday...", "When I got home...", "The next day...".
+- NEVER CHOPPY. No strings of tiny sentences, no lists of fragments, no clues. "I ran for the fence. It was on fire. I ran for the goal. It sank." is wrong. "So I ran for the fence, but the grass behind it was already on fire." is right. A very short line is for somebody talking, or for the one moment in the story that deserves it.
+- SAY WHAT HAPPENED. The listener hears it once, fast, and can't go back. They always know who, where, what just happened and why. Never hint at something and hope they get it.
+- IT IS FUNNY BECAUSE IT IS TOLD STRAIGHT. The kid thinks all of this is normal. The joke is what the rule does to an ordinary person: "The mayor got so tired of climbing onto his desk that now he just lives up there."
+- LET THEM TALK. ${deep ? 'Eight to fourteen' : 'Four to nine'} lines belong to other people, in the scene, while it happens. Two to eight words, right after the line that makes us wait for them: "I asked her what happened to them, and this is all she said." "It's fashion."
+- STAY IN THE SCENE. Few places, and enough lines in each one for something to happen there.
+- EXACT THINGS. A cushion with ducks on it, a Friday, a man inside the piano. Every one of them belongs to this story and isn't there just to be odd.
+- Plain words. "He", "she" and "it" clearly mean somebody. A new person gets a name and who they are: "my big sister Dee".
+- The voices can only talk. Never write laughing, screaming, humming or singing sounds. "Say sorry ten times", not "ten sorrys".
+NEVER: "try one, try two", "turns out", "little did I know", "that's when I realized", "everything changed", "suddenly", "somehow", "magical", a moral, a dash inside a sentence, a dream, a stranger who knows the answer, a power nobody mentioned, a request to follow.`;
+const TRUE_RULE = (deep) => `IT MAKES SENSE. A great story is simple, and nobody ever has to ask "wait, why?"
+- One rule that always works the same way, one main person, one thing wanted, one danger. If the rule needs an "unless", pick a simpler rule.
+- Everybody does things for a reason we have heard. If someone breaks the rule, hides something or runs somewhere, the line says why.
+- What saves the day, and what the twist is about, is said clearly early on. Nothing new turns up at the end. When the answer comes, every earlier line still fits it.
+- The big moment is one clear action you can see: he picks her up and runs. If it takes three sentences to say why it works, find a simpler one.
+- You can tell the whole thing to a friend in ${deep ? 'seven' : 'five'} sentences, and the friend says "wait, no, what did he do?"`;
+const BEATS = (deep) => `THE SHAPE. A guide, not a form. Put the number on every line as "beat".
+1 The rule, as if it were normal. "In this town, ..." Under 13 words. No hello, no "I'm Milo", no "let me explain".
+2 One line on how people live with it, so we understand it.
+3 Two or three people it has changed, each a little stranger.
+4 Me and the person I love, and the one odd thing about them that we'll need later.
+5 The thing I want, and why I can't have it. Around ${deep ? '15' : '25'}% of the way in it stops being only funny.
+6 I do something about it, and it goes wrong. Before ${deep ? '30' : '40'}%.
+7 It gets worse, three steps, each closer and bigger, talk in between.${deep ? `
+7.5 Half way: the plan works, and because it worked, something far worse starts. Everything up to the idea is 7.5. The quiet scene ends it.` : ''}
+8 The worst moment and the choice, around ${deep ? '70' : '65'}%.
+9 What they do, and the turn. It nearly fails once. Then one beat of quiet.
+10 The two people, after. One line of talk that shows what changed between them.
+11 "Now ..." What the town is like today. An early joke comes back, changed. The last line is the best line: a laugh, or the rule again with one word different. Then stop.`;
+const FINISH = `BEFORE YOU ANSWER, read it out loud in your head at full speed and be merciless:
+- Between every two lines, ask what joins them. If the answer is nothing, rewrite the second one so it follows, or cut it.
+- Pretend you have never heard this story. At which line would you ask "who?", "where?" or "why?" Put the answer in that line or the one before it.
+- Two or more tiny sentences next to each other? Make them one good sentence.
+- Find the two flattest lines and make them funnier or more exact, without making them harder to follow.
+- Could a different kid have told it in the same words? Then it has no voice yet.
+- Did your throat or your stomach do anything at beat 9? If not, the choice cost too little.`;
 const FRESH = `WHAT EVERYBODY ELSE'S AI WRITES. In December 2026 we searched YouTube for rules like these and found page after page of the same Short: paying with memories, a day nobody remembers, photos that show tomorrow, one person too many in the count, knocks from under the floor, secrets that turn into rocks, letters from the future, a bell when you lie, being forgotten makes you disappear, numbers over people's heads, a door you must never open, swapping, freezing, shrinking or floating when you say or do something. If your idea is about time, memory, names, shadows, reflections, dreams, lies, secrets, numbers or doors, you are on that pile. Leave it, unless the PERSON and the TURN are something nobody has done. But a simple story that makes sense on an old rule always beats a confusing one on a new rule.
 What is still fresh is small, homely and exact: a job, a chore, a kitchen thing, a bad habit, a neighbour, an animal with an opinion, something a real family argues about. "My dad stops his sentence in the same place every night" beats "in this town, time stops at midnight".`;
 const TWISTS = `THE TWIST is one of these, and it only uses what was already planted:
+- The love nobody saw: somebody who looked cold, silly or weak has been paying the price for the narrator all along.
 - The wording gap: the rule counts one thing, so somebody does the other thing.
 - Backwards on purpose: the thing everybody avoids is what helps, this once.
 - The weakness is the tool: what makes the narrator the odd one out is the only thing that works.
 - The keeper is a victim: whoever runs the rule is stuck in it too.
-- The hidden kindness: somebody has been quietly paying the rule's cost for the narrator.
 - The cheat shown up: the one who was winning bent the rule, and a plain act beats him.
 - The hand-over: the narrator ends up holding the thing that runs the town.`;
-const BEATS = `THE ELEVEN BEATS, with their share of the words. Put the number on every line as "beat".
-1. The rule (0 to 4%). Said as if it were normal.
-2. How it works (to 8%). The mechanism and what it costs, in a sentence or two.
-3. Life under the rule (to 20%). Two or three people, each doing the rule in the same clear way: what they did, and what happened.
-4. Me (to 25%). Why the narrator is the odd one out, and who the narrator loves.
-4b. The one thing we don't understand yet, in plain words, with the narrator's wrong idea about it.
-5. The plants (to 35%). A habit, an object, a saying, a word of the rule. Said plainly, so the listener remembers it.
-6. The trouble (starts at about 35 to 40%). One day the rule turns on the person the narrator loves, and a clock starts.
-7. It gets worse (to 62%). The narrator acts on the wrong answer. Each try is one simple thing, and we hear why it fails. Count out loud.
-8. The idea (at about 65%). The narrator sees one plant a new way, and says the whole reason out loud in plain words, step by step, so nobody is lost.
-9. The turn (to 80%). We see the plan work, one step at a time. The rule is used against itself, and we are told how. The twist lands at about 74%.
-10. The payoff (to 93%). One small human moment: a line of dialogue, a joke, a second helping. No speeches.
-11. The new normal (to the end). Starts with "Now". An early joke comes back. The last line says the rule again with one thing changed, in about 8 words. Stop there.`;
-const DEEP_BEATS = `THE BEATS, with their share of the words. Put the number on every line as "beat".
-1. The rule (0 to 2%). Said as if it were normal.
-2. How it works (to 5%). The mechanism and what it costs, in a sentence or two.
-3. Life under the rule (to 13%). Two or three people, each doing the rule in the same clear way: what they did, and what happened. One of them is the second person.
-4. Me (to 18%). Why the narrator is the odd one out, and who the narrator loves.
-4b. The one thing we don't understand yet, in plain words, with the narrator's wrong idea about it.
-5. The plants (to 25%). A habit, an object, a saying, a word of the rule. Said plainly, so the listener remembers it.
-6. The trouble (starts at about 25 to 30%). One day the rule turns on the person the narrator loves, and a clock starts.
-7. It gets worse (to 45%). Two tries. Each one is one simple thing, and we hear why it fails and what it cost.
-7.5. The turn in the middle (at about 48 to 52%). A plan works, and the small question is answered. Then, BECAUSE it worked, the same rule makes a bigger problem, and there is a new clock. Say out loud how one led to the other. Keep 7.5 on every line from here to the idea: the second person gets in the way, one or two harder tries, and the quiet scene.
-8. The idea (at about 70%). The narrator sees one plant a new way, and says the whole reason out loud in plain words, step by step, so nobody is lost.
-9. The turn (to 86%). We see the plan work, one step at a time, and it nearly fails once. The rule is used against itself, and we are told how. The twist lands at about 78%.
-10. The payoff (to 95%). One small human moment for the narrator, and one for the second person. No speeches.
-11. The new normal (to the end). Starts with "Now". An early joke comes back. The last line says the rule again with one thing changed, in about 8 words. Stop there.`;
-const lineRules = (deep) => `THE LINES
-- A kid telling a friend what happened. "I". The rule in the present tense, the story in the past.
-- Whole, ordinary sentences, about 6 to 14 words, one thing in each. Now and then a very short one, where it lands. None over 18.
-- Words a seven year old knows. If a line could mean two things, write it again.
-- It is heard, not read. No made-up plurals or words that sound like another word when said fast: "ten sorrys" is heard as "ten saris", so write "say sorry ten times". The voices can only talk. They can't laugh, cry, scream, hum or sing, so never write "ha ha ha" or "aaah": say what happened, like "and I laughed as loud as I could".
-- "He", "it" and "that" always point at the last person or thing named. When in doubt, use the name.
-- Use so, but, because and then. Never jump.
-- One exact detail beats a pile of them. A number only when the story needs it.
-- Say it flat and let the picture be funny. Never a joke that stops the story.
-- The narrator says nearly everything. But ${deep ? 'six to twelve' : 'three to six'} short lines belong to the others, said out loud at the moments that matter: the answer that surprises us, the refusal, the joke, the confession. Each of them has one way of talking that is only theirs (very polite, always counting, never finishes, answers with a question), and what they say shows what they want.
-- Every line gives the picture something to do: a person doing, holding or finding something. A line that can only be shown as somebody standing there gets a thing or an action in it.
-- The last line is a complete thought that follows from the story. It can be warm. It is never a riddle.
-NEVER WRITE: sentence pieces that need decoding, a thing nobody has explained, a clever line that hides what happened, "turns out", "little did I know", "that's when I realized", "for the first time", "everything changed", "best day ever", "suddenly", "somehow", "mysterious", "magical", a dash in the middle of a sentence, a dream, a stranger with the answer, a power nobody mentioned, or a request to follow.`;
-const LINE_RULES = lineRules(false);
-/** What separates a script people finish from one that is only correct. */
-const PUNCH = `MAKE IT ALIVE. Clear comes first, but clear and flat is still boring.
-- LINES ONE AND TWO ARE ONE HOOK. Line one says the rule. Line two is a person it is already going wrong for, with a name, a thing and a number: "My uncle said it to a goose. He now has a goose." Never explain in line two what can be shown.
-- WANT. By line eight the narrator says one thing they want so badly it is a little embarrassing, in words a kid would use. Every try is for that.
-- EXACT BEATS CLEVER. "a lady" is "Mrs. Bell from the post office". "some food" is "half a cheese sandwich". "a long time" is "until the soup was cold". Two of these in every four lines.
-- FUNNY COMES IN THREES AND TURNS. Two normal examples, and the third goes too far. Then never explain it.
-- THE RUNNING JOKE. One small thing comes back three times, each time a little bigger or in a worse moment, and the last time it matters.
-- PEOPLE ANSWER SIDEWAYS. Nobody says what they feel. Dad doesn't say he's worried, he fixes a lamp that isn't broken. When somebody speaks, the line shows what they want and only they could say it.
-- CHANGE THE TEMPERATURE. After three funny lines comes a true one, said plainly. After a big loud moment comes a small quiet one.
-- START LINES DIFFERENTLY. Never three lines in a row that open with the same word, and no more than a third of them with "I" or "So".
-- BUTTONS. A scene ends on its best word, and then you leave. Cut the line that comes after the laugh.
-- THE LAST PICTURE is one the viewer wants to send to somebody.`;
-const say = (id) => { const e = STARTERS.find((s) => s.id === id); return e ? e.shots.flatMap((s) => s.lines || []).map((l) => l.text).join('\n') : ''; };
-const GOLD = (len) => { const deep = isDeep(len), ids = len === 'short' ? ['starter-finish', 'starter-photo', 'starter-sorry'] : ['ready-laundry', 'ready-bus', 'starter-sorry']; return `THREE FINISHED STORIES AT THE LEVEL WE WANT.${deep ? ' They are shorter than yours, so copy how clear they are, not their size or their shape.' : ''} Notice that you are never lost: the rule is shown twice, each line leads to the next, and the twist is explained in plain words. Never reuse their rules, people, objects or endings.
+const say = (id) => { const e = STARTERS.find((s) => s.id === id); return e ? e.shots.flatMap((s) => s.lines || []).map((l) => l.who + ': ' + l.text).join('\n') : ''; }, told = (a) => a.map(([w, t]) => w + ': ' + t).join('\n');
+const GOLD = (len) => `TWO FINISHED STORIES THAT ARE TOLD THE RIGHT WAY.${isDeep(len) ? ' Yours is longer, so it has the turn in the middle and the quiet scene as well.' : ''} Hear how every line follows from the one before, how the sentences are whole and joined up, and how something said early on (the piggyback rides, Grandma who never gives up) is what gets you at the end. Copy how they flow. Never reuse their rules, people, objects, jokes or endings.
 
 --- one
-${say(ids[0])}
+${told(LAVA)}
 
 --- two
-${say(ids[1])}
-
---- three
-${say(ids[2])}
----`; };
+${told(HIDE)}
+---`;
 
 // ---------- a plain check of a script, so weak lines get sent back ----------
-const WEAK = [/^(try|attempt|plan|step) (number )?(one|two|three|four|[1-4]|[abc])\b/i, /\bturns out\b/i, /\blittle did (i|we|he|she|they)\b/i, /\bthat'?s when (i|we) (realized|learned|knew|understood)\b/i, /\bi (learned|realized) that\b/i, /\bfor the first time\b/i, /\beverything changed\b/i, /\bbest day (ever|of my life)\b/i, /\bnever been happier\b/i, /\bthe real (treasure|magic|gift|prize)\b/i, /\bwasn'?t (just|only)\b/i, /\band honestly\b/i, /\bmoral of\b/i, /\b(part two|follow for|like and subscribe)\b/i, /\bit was (all )?(just )?a dream\b/i, /\b(suddenly|somehow|mysterious(ly)?|magical(ly)?)\b/i, /\b(something|it was|very|so) (strange|weird|odd)\b/i, /[—–]/, /\b(ha[ ,!.]*){3,}|\b(ha){3,}\b|\ba{4,}h*\b/i];
+const WEAK = [/^(try|attempt|plan|step) (number )?(one|two|three|four|[1-4]|[abc])\b/i, /\bturns out\b/i, /\blittle did (i|we|he|she|they)\b/i, /\bthat'?s when (i|we) (realized|learned|knew|understood)\b/i, /\bi (learned|realized) that\b/i, /\bfor the first time\b/i, /\beverything changed\b/i, /\bbest day (ever|of my life)\b/i, /\bnever been happier\b/i, /\bthe real (treasure|magic|gift|prize)\b/i, /\bwasn'?t (just|only)\b/i, /\bmoral of\b/i, /\b(part two|follow for|like and subscribe)\b/i, /\bit was (all )?(just )?a dream\b/i, /\b(suddenly|somehow|mysterious(ly)?|magical(ly)?)\b/i, /\b(something|it was|very|so) (strange|weird|odd)\b/i, /[—–]/, /\b(ha[ ,!.]*){3,}|\b(ha){3,}\b|\ba{4,}h*\b/i];
 const CLOCK = /\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|ninety|hundred|thousand|once|twice|hours?|minutes?|seconds?|days?|weeks?|months?|years?|midnight|noon|o'clock|birthdays?)\b/i;
+// A feeling said out loud, and a line that explains instead of tells.
+const FELT = /\b(i|he|she|we|they) (was|were|felt|got|feel) (so |very |really |all )?(sad|happy|scared|afraid|worried|angry|mad|proud|lonely|nervous|excited|embarrassed|guilty|upset|glad)\b|\bi love (my|him|her|them)\b.*\bbecause\b/i, JOIN = /\b(so|because|but|and|when|until|then|which|who|while|after|before|if|even though|since|that)\b/i;
 const SMALL = new Set('in this town the a an and but so of to is it its you your i my me he she they we his her their our at on for with if when every time now that never always be been do does get gets got'.split(' '));
 const core = (t) => t.toLowerCase().replace(/[^a-z' ]/g, ' ').split(/\s+/).filter((x) => x.length > 2 && !SMALL.has(x)).map((x) => x.replace(/(ing|ed|es|s)$/, ''));
 /** What is wrong with a script, in words the writer can act on. Empty when it passes. */
@@ -200,18 +164,19 @@ export function gradeScript(lines, { len = 'short', plants = [], length = true, 
   const say = new Map(); L.forEach((l) => say.set(l.who, (say.get(l.who) || 0) + 1)); const share = Math.max(...say.values()) / L.length; let run = 0; const at = L.map((l) => { const s = run / total; run += count(l.text); return s; });
   if (!/^in this (town|world|school)\b/i.test(L[0].text)) add('rule', 'Line one has to be the rule and start with "In this town,".'); else if (sizes[0] > 14) add('rule', `The rule is ${sizes[0]} words long. Get it to 8 to 12.`);
   if (length) { const [a, b] = SIZES[len].words; if (total < a * 0.92) add('length', `It has ${total} words. It needs ${a} to ${b}: give the tries and the plants more room, don't pad.`); else if (total > b * 1.08) add('length', `It has ${total} words. Cut it to ${a} to ${b}.`); }
-  if (mid > 13) add('pace', `The usual sentence is ${mid} words. Aim for about 9.`); if (mid < 6) add('clear', `The usual sentence is only ${mid} words, so it sounds like clues instead of a story. Use whole sentences.`); { const joined = L.filter((l) => /\b(so|but|because|then|when|if|until|and|after|before)\b/i.test(l.text)).length / L.length; if (L.length > 12 && joined < 0.4) add('clear', `Only ${Math.round(joined * 100)}% of the lines are joined to the story with a word like so, but, because or then. Say how each step leads to the next.`); } const big = sent.find((s) => count(s) > 20); if (big) add('pace', `This sentence is too long to say in one breath: "${big.slice(0, 120)}"`);
-  if (sizes.length > 14) { const short = sizes.filter((n) => n <= 4).length / sizes.length, same = Math.max(0, ...sizes.map((_, i) => { let k = i; while (k + 1 < sizes.length && Math.abs(sizes[k + 1] - sizes[i]) <= 1) k++; return k - i + 1; })); if (short < 0.03) add('rhythm', 'Hardly any very short sentences. Break up the beat: put two or three words on their own where it lands.'); else if (same > 9) add('rhythm', `${same} sentences in a row are the same length. Break the run with a very short one.`); }
-  if (mystery !== undefined) { const at0 = mystery?.askedLine, i = +at0 - 1, j = +mystery?.answeredLine - 1; if (!L[i] || !L[j]) add('mystery', 'Say which line plants the thing that doesn\'t add up, and which line answers it.'); else { if (at[i] > 0.42) add('mystery', `The thing that doesn't add up only turns up ${Math.round(at[i] * 100)}% of the way in. Plant it before 35%.`); if (at[j] < 0.6) add('mystery', `The mystery is answered ${Math.round(at[j] * 100)}% of the way in, and then there is nothing left to wait for. Hold it back until about 70 to 85%.`);  } }
-  { const open = L.map((l) => (l.text.toLowerCase().match(/[a-z']+/) || [''])[0]); let k = 0; for (let i = 0; i < open.length; i++) { let n = 1; while (open[i + n] === open[i]) n++; if (n > 2) { k = i; add('openers', `Lines ${i + 1} to ${i + n} all start with "${open[i]}". Start at least one of them another way.`); break; } } void k; const me = open.filter((x) => x === 'i').length / L.length, so = open.filter((x) => x === 'so').length / L.length; if (L.length > 14 && me > 0.36) add('openers', `${Math.round(me * 100)}% of the lines start with "I". Start some with the other person, the thing or the moment.`); if (L.length > 14 && so > 0.24) add('openers', `${Math.round(so * 100)}% of the lines start with "So". Join them another way.`); }
+  if (mid > 19) add('pace', `The usual sentence is ${mid} words. Aim for about 13.`); const big = sent.find((s) => count(s) > 28); if (big) add('pace', `This sentence is too long to say in one breath: "${big.slice(0, 120)}"`);
+  { const lead = [...say].sort((a, b) => b[1] - a[1])[0][0], mine = L.filter((l) => l.who === lead), parts = mine.flatMap((l) => l.text.split(/(?<=[.!?…])["”']?\s+/).filter(Boolean)), tiny = parts.filter((s) => count(s) <= 5), usual = parts.map(count).sort((a, b) => a - b)[parts.length >> 1], joined = mine.filter((l) => JOIN.test(l.text)).length / mine.length; // does it flow?
+    if (mine.length > 9) { if (usual < 9 || tiny.length / parts.length > 0.22) add('choppy', `It is choppy: ${tiny.length} of the narrator's ${parts.length} sentences are five words or less, like "${tiny.slice(0, 3).join(' ').slice(0, 110)}" Join them into whole sentences of 10 to 20 words that say who, what and why.`); if (joined < 0.5) add('joined', `Only ${Math.round(joined * 100)}% of the narrator's lines have a joining word (so, because, but, when, until, then, and), so it sounds like separate facts. Show how each line follows from the one before.`); } }
+  if (mystery !== undefined) { const at0 = mystery?.askedLine, i = +at0 - 1, j = +mystery?.answeredLine - 1; if (!L[i] || !L[j]) add('mystery', 'Say which line plants the thing that doesn\'t add up, and which line answers it.'); else { if (at[i] > 0.45) add('mystery', `The odd thing that pays off at the end only turns up ${Math.round(at[i] * 100)}% of the way in. Hide it in a joke in the first third.`); if (at[j] < 0.6) add('mystery', `The mystery is answered ${Math.round(at[j] * 100)}% of the way in, and then there is nothing left to wait for. Hold it back until about 70 to 85%.`);  } }
+  { const open = L.map((l) => (l.text.toLowerCase().match(/[a-z']+/) || [''])[0]); let k = 0; for (let i = 0; i < open.length; i++) { let n = 1; while (open[i + n] === open[i]) n++; if (n > 3) { k = i; add('openers', `Lines ${i + 1} to ${i + n} all start with "${open[i]}". Start at least one of them another way.`); break; } } void k; const me = open.filter((x) => x === 'i').length / L.length, so = open.filter((x) => x === 'so').length / L.length; if (L.length > 14 && me > 0.36) add('openers', `${Math.round(me * 100)}% of the lines start with "I". Start some with the other person, the thing or the moment.`); if (L.length > 14 && so > 0.28) add('openers', `${Math.round(so * 100)}% of the lines start with "So". Join them another way.`); }
   { const vague = L.filter((l) => /\b(some(one|body|thing)|stuff|things|a (man|woman|lady|guy|person)|people)\b/i.test(l.text)); if (L.length > 14 && vague.length / L.length > 0.2) add('exact', `${vague.length} lines talk about "somebody", "people" or "something". Give at least half of them a name or an exact thing, like: "${vague[0].text.slice(0, 90)}"`); }
-  if (L.length > 14 && say.size > 1 && L.filter((l) => l.who !== [...say].sort((a, b) => b[1] - a[1])[0][0]).length < 2) add('voices', 'Hardly anybody else says a word. Give two or three of the moments that matter to the person they happen to, said out loud.');
-  if (share < 0.76) add('chat', `Only ${Math.round(share * 100)}% of the lines belong to the narrator, so it plays like a chat. Give the narrator nearly all of them and keep only a few very short lines for others.`);
-  if (!CLOCK.test(L.filter((_, i) => at[i] < 0.42).map((l) => l.text).join(' '))) add('cost', 'The rule has no number and no clock. Say exactly what it costs and how long there is.');
+  const others = L.filter((l) => l.who !== [...say].sort((a, b) => b[1] - a[1])[0][0]).length; if (L.length > 14 && others < 4) add('voices', `Only ${others} lines belong to other people, so it is told about instead of happening. At the moments that matter, let them talk, short and in their own way.`);
+  if (share < 0.6) add('chat', `Only ${Math.round(share * 100)}% of the lines belong to the narrator, so it plays like a chat. Give the narrator more of the story.`);
+  { const told = L.filter((l) => FELT.test(l.text)); if (told.length > 1) add('felt', `${told.length} lines name a feeling, like "${told[0].text.slice(0, 90)}" Cut the word and show what the person did.`); }
   for (const l of L) { const w = WEAK.find((r) => r.test(l.text)); if (w) add('stock', `Stock phrase, say it a fresh way: "${l.text.slice(0, 120)}"`); }
-  const first = new Set(core(L.slice(0, 2).map((l) => l.text).join(' '))), end = L.slice(-3).map((l) => l.text).join(' '); if (!core(end).some((x) => first.has(x))) add('circle', 'The ending never comes back to the rule. The last line has to say the rule again with one thing changed.'); if (count(L[L.length - 1].text) > 14) add('circle', 'The last line is too long. About 8 words.');
-  const where = (n) => { const i = L.findIndex((l) => +l.beat >= n); return i < 0 ? null : at[i]; }, deep = isDeep(len), six = where(6), half = deep ? where(7.5) : null, eight = where(8), [lo, hi] = deep ? [0.17, 0.36] : [0.26, 0.46]; if (six !== null && (six < lo || six > hi)) add('shape', `The trouble starts ${Math.round(six * 100)}% of the way in. Move it to ${deep ? '25 to 30' : '35 to 40'}%${six > hi ? ': cut examples' : ': plant more before it'}.`); if (half !== null && (half < 0.4 || half > 0.6)) add('shape', `The turn in the middle (beat 7.5) ${half >= eight - 0.01 ? 'is missing' : 'comes ' + Math.round(half * 100) + '% of the way in'}. Half way through, a plan has to work, and because it worked the same rule makes a bigger problem.`);
-  if (eight !== null && (eight < (deep ? 0.6 : 0.54) || eight > (deep ? 0.8 : 0.76))) add('shape', `The idea comes ${Math.round(eight * 100)}% of the way in. Move it to about ${deep ? 70 : 65}%.`);
+  const first = new Set(core(L.slice(0, 2).map((l) => l.text).join(' '))), end = L.slice(-3).map((l) => l.text).join(' '); if (!core(L.slice(-6).map((l) => l.text).join(' ')).some((x) => first.has(x) || core(L.slice(0, Math.ceil(L.length * 0.4)).map((l) => l.text).join(' ')).includes(x))) add('circle', 'The ending never comes back to anything from the start. Bring back the rule or an early joke, changed.'); if (count(L[L.length - 1].text) > 18) add('circle', 'The last line is too long. About 12 words.');
+  const where = (n) => { const i = L.findIndex((l) => +l.beat >= n); return i < 0 ? null : at[i]; }, deep = isDeep(len), six = where(6), half = deep ? where(7.5) : null, eight = where(8), [lo, hi] = deep ? [0.15, 0.38] : [0.22, 0.5]; if (six !== null && (six < lo || six > hi)) add('shape', `The trouble starts ${Math.round(six * 100)}% of the way in. Move it to ${deep ? '25 to 30' : '35 to 40'}%${six > hi ? ': get there faster' : ': let us like somebody first'}.`); if (half !== null && (half < 0.4 || half > 0.6)) add('shape', `The turn in the middle (beat 7.5) ${half >= eight - 0.01 ? 'is missing' : 'comes ' + Math.round(half * 100) + '% of the way in'}. Half way through, a plan has to work, and because it worked the same rule makes a bigger problem.`);
+  if (eight !== null && (eight < (deep ? 0.55 : 0.48) || eight > (deep ? 0.84 : 0.8))) add('shape', `The worst moment and the choice come ${Math.round(eight * 100)}% of the way in. Move it to about ${deep ? 70 : 65}%.`);
   { const n = L.filter((l) => +l.beat <= 2).length; if (n > 4) add('setup', `The rule takes ${n} lines to explain. Say it in one, explain it in one more at most, and then show it happening to somebody.`); }
   for (const q of plants) { const k = core(String(q?.word || q || ''))[0]; if (!k) continue; const hit = L.map((l, i) => (core(l.text).includes(k) ? at[i] : -1)).filter((x) => x >= 0); if (!hit.some((x) => x < 0.45)) add('plant', `"${q.word || q}" is never planted in the first part.`); else if (!hit.some((x) => x > 0.55)) add('plant', `"${q.word || q}" is planted and never pays off.`); }
   return out;
@@ -231,7 +196,9 @@ const KINDS = `- Somebody always does one odd little thing, and the reason is a 
 - A race or a heist where the plan fails in a new way every ten seconds.
 - An animal understands the rule better than the mayor does.
 - Everybody has a power, and yours is the useless one. The rule says how people get theirs, and the uselessness is what helps.
-- A monster comes to town, everybody is sure what it wants, and it wants something small and homely.`, TOWN_KINDS = 'Each of the ten uses a different one of these as its engine, so no two feel alike:\n' + KINDS;
+- A monster comes to town, everybody is sure what it wants, and it wants something small and homely.
+- A showdown everybody has waited for. The hero loses the first round, and wins the last one with the exact words of the rule, not with more strength.
+- Everybody's power follows one strange rule, and a rival who seems impossible to beat has never noticed what it costs.`, TOWN_KINDS = 'Each of the ten uses a different one of these as its engine, so no two feel alike:\n' + KINDS;
 /** What the writer works on by itself: always its own idea, each time on another engine. */
 export const ownIdea = (n) => { const k = KINDS.split('\n').map((x) => x.replace(/^- /, '')); return `your own strongest original rule, one nobody would think of in the first minute. Build it on this: ${k[(n * 5 + 2) % k.length]}`; };
 const GEAR_KINDS = `Spread the ten over these, at least six different ones:
@@ -248,9 +215,9 @@ export function ideasPrompt(show, topic, titles, search) {
   return `You find ideas for ${town ? 'a Shorts and TikTok series of blocky 3D stories. Each one starts "In this town," and gives one odd rule that everybody there treats as normal.' : 'a faceless Shorts and TikTok channel about strange, clever old things, drawn like an old printed manual. Any trade and any time: sailors, miners, doctors, telegraph offices, kitchens, farms, railways, explorers, lighthouses, theatres, prisons, post offices, wartime field kit. Pick the obscure over the famous. Each video takes ONE real object with one odd detail and shows how it works. No guns, gun parts, ammunition or bombs.'}
 
 ${topic ? 'The creator wants something about: ' + topic + '\n' : ''}${titles.length ? 'Already made on this channel, so don\'t repeat them: ' + titles.join('; ') + '\n' : ''}
-${town ? `${SENSE}
+${town ? `${HEART(false)}
 
-${MYSTERY}
+${TRUE_RULE(false)}
 
 ${FRESH}
 
@@ -269,7 +236,7 @@ Done to death, so avoid them: the leech storm alarm, snow goggles, the knocker-u
 HOW TO WORK. Think of thirty in silence. Cross out every one you have seen before, every one another writer would think of in the first minute, and every one where you can guess the end from the start. Cross out every one that needs a side explanation. Keep the ten that make you want to know, and write each one so a ten year old gets it in one read.
 ${search ? (town ? 'Then search the web to see whether each one has been done as a Short. A used rule is fine if the person and the turn are new. Drop the ones whose turn has been done.\n' : 'Then search the web. For each one, find at least two good sources (a museum, a patent, an archive, a serious history site) that back up the odd detail, and check whether the popular version of the story is a myth. If it is, the myth is the better video. Drop anything you can\'t back up.\n') : (town ? '' : 'You can\'t search here, so only use objects you are certain are real and well documented.\n')}${SAFE}
 
-Reply with only a JSON array of 10 objects, best first: ${town ? `{"title": "under 60 characters. The thing that doesn't add up, or the person, never the rule, with two emoji", "question": "the one thing the viewer needs to know, as a question a kid would ask, under 14 words", "pitch": "the rule, starting In this town, under 14 words", "clue": "what is in plain sight early on, and where it hides", "twist": "the true answer, in plain words, under 24 words", "climax": "what goes wrong, and how the rule fixes it, in plain words, under 30 words"` : `{"title": "under 60 characters, plain and odd", "hook": "the first spoken line, under 14 words", "pitch": "what it is and the odd detail, in one plain sentence", "twist": "the second surprise, the one that makes somebody tell a friend, under 24 words", "sources": [{"title": "...", "url": "https://..."}]`}, "closest": "${search ? 'the most similar video you found, or \\"nothing close found\\"' : ''}"}`;
+Reply with only a JSON array of 10 objects, best first: ${town ? `{"title": "under 60 characters. The thing that doesn't add up, or the person, never the rule, with two emoji", "question": "the one thing the viewer needs to know, as a question a kid would ask, under 14 words", "pitch": "the rule, starting In this town, under 14 words", "clue": "what is in plain sight early on, and where it hides", "want": "who the narrator loves and what they want so badly, under 16 words", "twist": "the early joke that turns out to mean something else, in plain words, under 24 words", "climax": "the danger, and what the narrator gives up to stop it, under 30 words"` : `{"title": "under 60 characters, plain and odd", "hook": "the first spoken line, under 14 words", "pitch": "what it is and the odd detail, in one plain sentence", "twist": "the second surprise, the one that makes somebody tell a friend, under 24 words", "sources": [{"title": "...", "url": "https://..."}]`}, "closest": "${search ? 'the most similar video you found, or \\"nothing close found\\"' : ''}"}`;
 }
 const LINES = `"lines": [{"who": cast id, "text": "what is said", "whisper": true or leave out, "gap": seconds of silence before it (leave out unless a pause makes the joke)}]`;
 const TOWN_SHOTS = (more = []) => `"shots": [{
@@ -277,9 +244,10 @@ const TOWN_SHOTS = (more = []) => `"shots": [{
    "camera": one of ${list(WORDS.camera)}, "focus": cast id (for mid and close), "move": one of ${list(WORDS.move)},
    "effect": one of ${list(WORDS.effect)}, "crowd": 0 to 8 townspeople, "crowdDo": one of the "do" words (they all do it together), "crowdMood": a mood,
    "glow": only for the place "signal" (the inside of a crossing light): ${list(WORDS.glow)}, "badge": {"text": "LIVES", "from": 3, "to": 2} (a big counter at the top, when the rule can be counted), "music": change the music from here on, "cut": false (keep one picture for the whole shot; longer shots are otherwise cut into closer pictures for you),
-   "actors": [{"who": cast id, "spot": one of ${list(WORDS.spot)}, "face": one of ${list(WORDS.face)}, "do": one of ${list(WORDS.do)}, "mood": one of ${list(WORDS.mood)}, "then": {"do": ..., "mood": ..., "poof": true, "spot": a new spot, "size": 0.3 to 2} (a change when the last line starts, or at "at": 0.1 to 0.9 of the shot. "poof" hides it in a cartoon cloud, "spot" makes them reappear somewhere else, "size" makes them grow or shrink with a bounce. Leave out what doesn't change), "tag": "NAME" (a label over the head, first time we meet them), "on": cast id (carried in that person's arms, with "do": "sit"), "size": 0.12 to 2.6, only for somebody the story has made smaller or bigger than they were (put it in every shot they are in while it lasts; "then" changes it from there)}],
-   "props": [{"thing": one of ${list(WORDS.thing)}, or an animal: ${list(WORDS.animal)}, "at": one of ${list(WORDS.at)}, or "by": cast id to put it in their hands (add "how": "head" to put it on their head), "size": one of ${list(WORDS.size)}, "act": one of ${list(WORDS.act)}, "color": "#hex", "text": "words on a sign, poster, book, box, paper, counter or tombstone", "hat": "#hex", "do": a do word, "mood": a mood (these three only for an animal or a monster)}],
+   "actors": [{"who": cast id, "spot": one of ${list(WORDS.spot)}, "face": one of ${list(WORDS.face)}, "do": one of ${list(WORDS.do)}, "mood": one of ${list(WORDS.mood)}, "then": {"do": ..., "mood": ..., "poof": true, "spot": a new spot, "size": 0.3 to 2} (a change when the last line starts, or at "at": 0.1 to 0.9 of the shot. "poof" hides it in a cartoon cloud, "spot" makes them reappear somewhere else, "size" makes them grow or shrink with a bounce. Leave out what doesn't change), "tag": "NAME" (a label over the head, first time we meet them), "on": cast id (carried in that person's arms, with "do": "sit"; add "back": true for a piggyback ride), "size": 0.12 to 2.6, only for somebody the story has made smaller or bigger than they were (put it in every shot they are in while it lasts; "then" changes it from there)}],
+   "props": [{"thing": one of ${list(WORDS.thing)} ("ball" is a striped beach ball: a game needs its own ball), or an animal: ${list(WORDS.animal)}, "at": one of ${list(WORDS.at)}, or "by": cast id to put it in their hands (add "how": "head" to put it on their head), "size": one of ${list(WORDS.size)}, "act": one of ${list(WORDS.act)}, "color": "#hex", "text": "words on a sign, poster, book, box, paper, counter or tombstone", "hat": "#hex", "do": a do word, "mood": a mood (these three only for an animal or a monster)}],
    "powers": leave out, or [{"power": one of the powers, "by": cast id (or a creature in "props"), "to": cast id, a "thing" in this shot, a spot, or "sky" (who or what it is aimed at, or where they race or teleport to), "at": 0 to 0.9 (when it starts, 0.1 if you leave it out), "end": 0.1 to 1 (when it stops; leave out to keep going), "color": "#hex" (leave out for its usual colour)}],
+   "fight": leave out, or {"move": one of ${list(FIGHT_NAMES)}, "by": cast id, "to": cast id, "color": "#hex" (the light of "by"), "color2": "#hex" (the light of "to", in "beam clash", "air battle" and "face off")},
    ${LINES}, "sound": one of ${list(SFX)}, "pause": seconds held after the last line (0.2 is normal, up to 1.2 for a joke or a feeling)
  }]
 `;
@@ -288,13 +256,13 @@ const TOWN_HEAD = () => `{
  "music": one of ${list(MUSIC)},
  "description": "2 or 3 short lines that don't give away the twist, ending in a question", "hashtags": ["inthistown", "story", "animation"],
  "cast": [{"id": "short id", "name": "...", "voice": one of ${list(VO)}, "build": one of ${list(WORDS.build)}, "kind": leave out for a person, or robot, ghost, one of these creatures: ${list(WORDS.animal)}, or a short plain name of your own for a creature the story needs and the list doesn't have ("sock monster"), which the studio then builds, "skin": light, peach, tan, brown, dark, deep, "hair": one of ${list(WORDS.hair)}, "hairColor": "#hex", "outfit": one of ${list(WORDS.outfit)}, "logo": one of ${list(WORDS.logo)} or leave out, "accent": "#hex" (second colour for plaid, stripes, sweater), "top": "#hex", "bottom": "#hex", "shoes": "#hex", "eyes": "#hex", "extras": any of ${list(WORDS.extra)}}],`;
-const TOWN_SHAPE = (more) => `${TOWN_HEAD()}
+export const TOWN_SHAPE = (more) => `${TOWN_HEAD()}
   ${TOWN_SHOTS(more)}
 }`;
 const STORY_SHAPE = (deep) => `${TOWN_HEAD()}
  "plants": [{"word": "one plain word spoken early and again late"}],
- "mystery": {"question": "what the viewer is waiting to find out", "askedLine": number of the script line that plants it, counting from 1, "answeredLine": number of the line that answers it},
- "script": [{"beat": 1 to 11${deep ? ', and 7.5 from the turn in the middle until the idea' : ''}, "who": cast id, "text": "one short spoken line", "see": "what the picture shows, under 12 words"}]
+ "mystery": {"question": "what the early joke is hiding", "askedLine": number of the script line where we first laugh at it, counting from 1, "answeredLine": number of the line where it comes back and means something else},
+ "script": [{"beat": 1 to 11${deep ? ', and 7.5 from the turn in the middle until the idea' : ''}, "who": cast id, "text": "one spoken line, for the narrator a whole sentence that follows from the line before", "see": "what the picture shows, under 12 words"}]
 }`;
 const heroNote = () => `The narrator is always the series' one main character: {"id": "kid", "name": "${HERO.name}", "voice": "town narrator"}. ${describe(HERO)} Put him in the cast exactly like that, on screen often, and give nobody else a red hoodie or the voice "town narrator".`;
 // Everybody the studio can put on screen, so stories don't keep coming back to the same four people.
@@ -324,7 +292,9 @@ ${POWER_LIST()}
 - The hero and the target stand at "left" and "right", with "camera": "group" and "cut": false. Give it at least 1.2 seconds. Follow it with a "face" shot of somebody who saw it.
 - The same person's power always looks the same: same power, same "color".
 - Somebody who gets a power for the first time gets "power up" in the shot before.
-- "night" or "sunset" makes powers glow more. "low" makes a hero or a monster look big.`;
+- "night" or "sunset" makes powers glow more. "low" makes a hero or a monster look big.
+
+${FIGHT_HELP()}`;
 const range = (k) => ({ tall: '0.3 to 9 (a person is 2.6)', long: '0.6 to 2', legs: '0.3 to 2', neck: '0 to 2', chunk: '0.5 thin to 1.9 fat', head: '0.5 to 1.9', snout: '0 flat face to 1.7 crocodile', eyeSize: '0.5 to 2', wingSize: '0.4 to 2', tailLong: '0.4 to 1.8', armLong: '0.5 to 1.9', armWide: '0.6 to 2', shoulders: '0.7 to 1.7' })[k];
 /** How to describe a creature or an object nobody has built yet. */
 export const MAKING = () => `HOW TO DESIGN A NEW CREATURE. Start from the outline: a viewer has to know what it is from its shadow. Then one odd thing, two or three strong colours, and a face that can act. No characters from films, shows or games.
@@ -381,20 +351,25 @@ Move, resize, swap, add or take out what you need. Keep what works, keep the ide
 ${DESIGN()}
 
 Reply with only this JSON: {"places": {"the same name": {the whole corrected design}}, "why": "one short line on each change"}. Leave out a place that already looks right.`;
-const canShow = () => `WHAT CAN BE SHOWN: people walking, running, tiptoeing, marching, skipping, crawling, sneezing, laughing, crying, gasping, dancing, panicking, carrying each other, hiding, sitting, kneeling, begging, bowing, stomping, throwing, kicking, tripping, fainting, falling over, flying, vanishing in a poof, swapping places, growing and shrinking; about 60 everyday things; superpowers that look like a film (${list(POWER_NAMES)}); weather from fireflies to an earthquake; ${CREATURES.length} animals and monsters that walk, fly, roar, attack, sit, sleep and talk (${list(CREATURES)}), and any creature you can think of, built to order: say in "see" what it looks like. Any object the story needs is built to order too; these places are ready: ${list(WORDS.place)}. If the story wants to be somewhere else, send it there and say in "see" what the place is: the studio builds new places to order, indoors, outdoors, up high, at sea or in space. Never bend the story to fit a place.`;
-const spineShape = (deep) => `{"retell": "the whole story in five plain sentences", "rule": "In this town, ...", "cost": "the number or the clock", "gap": "what the wording leaves open", "life": ["two or three people doing the rule in the same clear way"], "oddFact": "the one thing that doesn't add up, as the flat line the narrator says", "clue": "what is in plain sight that gives it away, and where it hides", "wrongAnswer": "what the narrator is sure it means, and the funny thing it makes them do", "me": "why the narrator is the odd one out", "love": "who the narrator loves, and one habit of theirs", "plants": [{"word": "one plain word that is spoken early and again late", "early": "how it is hidden", "late": "what it turns out to mean"}], "trouble": "what goes wrong, and the clock", ${deep ? '"second": "the second person, what they want, and how it gets in the way", "smallQuestion": "the question that is answered in the middle", "tries": ["three or four tries, why each one fails, and what is different afterwards"], "middle": "the plan that works half way, and the bigger problem that comes BECAUSE it worked", "quiet": "the quiet scene, and what we learn in it", "secondEnding": "the small ending of the second person"' : '"tries": ["two or three simple tries, and why each one fails"]'}, "idea": "the plant seen a new way", "twistKind": "...", "twist": "...", "sight": "the one picture nobody has seen before", "payoff": "one small human moment", "lastLine": "the rule again with one thing changed, about 8 words", "title": "In this town, + the twist or the person, never just the rule"}`;
+const canShow = () => `WHAT CAN BE SHOWN: people walking, running, tiptoeing, marching, skipping, crawling, sneezing, laughing, crying, gasping, dancing, panicking, carrying each other, hiding, sitting, kneeling, begging, bowing, stomping, throwing, kicking, tripping, fainting, falling over, flying, vanishing in a poof, swapping places, growing and shrinking; about 60 everyday things; superpowers that look like a film (${list(POWER_NAMES)}); big fights and duels, with slow motion and a flying camera (${list(FIGHT_NAMES)}), when the story calls for action and never just to have some; weather from fireflies to an earthquake; ${CREATURES.length} animals and monsters that walk, fly, roar, attack, sit, sleep and talk (${list(CREATURES)}), and any creature you can think of, built to order: say in "see" what it looks like. Any object the story needs is built to order too; these places are ready: ${list(WORDS.place)}. If the story wants to be somewhere else, send it there and say in "see" what the place is: the studio builds new places to order, indoors, outdoors, up high, at sea or in space. Never bend the story to fit a place.`;
+const spineShape = (deep) => `{"rule": "In this town, ...", "hits": ["three people it has hit, each stranger than the last"], "love": "the person at the heart of it, the odd habit we laugh at, and how they talk", "want": "what the narrator wants so badly it's a little embarrassing", "act": "the thing the narrator does to get it, which starts the trouble", "worse": ["${deep ? 'four or five' : 'three'} steps, each caused by the one before, each closer to losing somebody"], ${deep ? '"second": "the second person, what they want, why it gets in the way, and their small ending", "middle": "the plan that works half way, and the far worse thing that starts BECAUSE it worked", "quiet": "the quiet scene, and what is not said in it", ' : ''}"danger": "who can be lost, how, and how many seconds are left", "choice": "what the narrator or the one they love gives up, with their hands", "turn": "the early joke that comes back and means something else", "plants": [{"word": "one plain word spoken early, inside a joke, and again late", "early": "the joke", "late": "what it means now"}], "sight": "the one picture nobody has seen before", "after": "the two people afterwards, in one or two lines of talk", "lastLine": "the line people quote", "retell": "the whole story in five plain sentences", "twistKind": "...", "title": "In this town, + the twist or the person, never just the rule"}`;
 /** Reads a script cold, the way a viewer hears it, and says where it stops making sense. */
 export const listenerPrompt = (lines, gear, deep) => `You are a bright ten year old. Somebody plays you a ${deep ? 'two to three' : 'one'} minute ${gear ? 'video about an old object' : 'story'}. You hear it once and can't go back. You know nothing about it except these words:
 
 ${lines.map((l, i) => i + 1 + '. ' + l.text).join('\n')}
 
-Be honest and strict. Don't be kind, and don't work things out that the words don't tell you.
-1. Tell it back in at most ${deep ? 'seven' : 'five'} plain sentences.
-2. For every line where you'd think "wait, what?", say which line and what you didn't get. Look for: a step that's missing, a person or thing nobody explained, a "he" or "it" that could be two things, a joke that has nothing to do with the story, ${gear ? 'a number or word you can\'t picture' : 'the rule working differently than it was explained, a plan whose reason isn\'t said'}, an ending you have to work out.${deep ? ' Also say where you got bored, and what should happen there instead.' : ''}
-3. ${gear ? 'Say in one sentence how the object worked, and in one sentence why it matters.' : 'Say in one sentence what the rule is, in one sentence what the problem was, and in one sentence WHY the ending fixed it.'} If you can't, that's a problem too.
+${gear ? `Be honest and strict. Don't be kind, and don't work things out that the words don't tell you.
+1. Tell it back in at most five plain sentences.
+2. For every line where you'd think "wait, what?", say which line and what you didn't get. Look for: a step that's missing, a person or thing nobody explained, a "he" or "it" that could be two things, a number or word you can't picture, an ending you have to work out.
+3. Say in one sentence how the object worked, and in one sentence why it matters. If you can't, that's a problem too.` : `Be honest. Don't be kind.
+1. Tell it back to a friend in at most ${deep ? 'seven' : 'five'} sentences.
+2. LOST: every line where you thought "wait, what?" You couldn't tell who it was, where we were, what just happened or why they did it. Or the line had nothing to do with the one before it. Or the rule worked differently than before. Or the ending needs something you were never told. Don't work it out for them.
+3. BORED: up to three lines or stretches where you stopped caring, and why: nothing was at stake, it explained something you already got, it was the same kind of try again, or you saw it coming.
+4. FELT: the line where you laughed hardest, and the line where your stomach dropped or your throat went tight. 0 when there was none.
+5. FLOW: does it sound like somebody telling you a story, or like a list of separate little sentences? Name up to three places where it jumps.`}
 
-Reply with only this JSON: {"retell": "...", "why": "...", "makesSense": true only if you were never lost, "confusing": [{"line": number, "problem": "what you didn't understand", "fix": "the plain words that would have helped"}]}`;
-export const lostAt = (a) => { const c = arr(a?.confusing).filter((x) => x?.problem).slice(0, 10).map((x) => ({ id: 'lost', text: `A listener got lost${x.line ? ' at line ' + num(x.line, 1, 200, 1) : ''}: ${str(x.problem, 220)}${x.fix ? ' What would have helped: ' + str(x.fix, 220) : ''}` })); return c.length ? c : a?.makesSense === false ? [{ id: 'lost', text: 'A listener could not follow it. They retold it like this: ' + str(a.retell, 500) }] : []; };
+Reply with only this JSON: {"retell": "...", "why": "...", "makesSense": true only if you were never lost, "confusing": [{"line": number, "problem": "what you didn't understand", "fix": "${gear ? 'the plain words that would have helped' : 'the smallest thing that would have helped, a name or a few words'}"}]${gear ? '' : ', "bored": [{"line": number, "problem": "why you stopped caring", "fix": "what you wished would happen there"}], "jumps": [{"line": number, "problem": "what it jumps over", "fix": "how the line could follow from the one before"}], "laughed": line number or 0, "felt": line number or 0'}}`;
+export const lostAt = (a) => { const c = arr(a?.confusing).filter((x) => x?.problem).slice(0, 10).map((x) => ({ id: 'lost', text: `A listener got lost${x.line ? ' at line ' + num(x.line, 1, 200, 1) : ''}: ${str(x.problem, 220)}${x.fix ? ' What would have helped: ' + str(x.fix, 220) : ''}` })); for (const x of arr(a?.jumps).filter((x) => x?.problem).slice(0, 3)) c.push({ id: 'jump', text: `The story jumps${x.line ? ' at line ' + num(x.line, 1, 200, 1) : ''}: ${str(x.problem, 220)}${x.fix ? ' ' + str(x.fix, 220) : ''}` }); for (const x of arr(a?.bored).filter((x) => x?.problem).slice(0, 3)) c.push({ id: 'bored', text: `A listener stopped caring${x.line ? ' at line ' + num(x.line, 1, 200, 1) : ''}: ${str(x.problem, 220)}${x.fix ? ' They wished: ' + str(x.fix, 220) : ''}` }); if (a && a.laughed === 0) c.push({ id: 'laugh', text: 'A listener never laughed.' }); if (a && a.felt === 0) c.push({ id: 'heart', text: 'A listener felt nothing at the big moment. The choice has to cost more, and the listener has to understand exactly what the thing that comes back means.' }); return c.length ? c : a?.makesSense === false ? [{ id: 'lost', text: 'A listener could not follow it. They retold it like this: ' + str(a.retell, 500) }] : []; };
 /** How many lines a viewer hears before they have to guess: a bit more than half, always before the idea lands. */
 export const halfway = (lines, len) => { const n = lines.map((l) => l.text.split(/\s+/).length), all = n.reduce((a, b) => a + b, 0), idea = lines.findIndex((l) => +l.beat >= 8); let sum = 0, at = n.findIndex((x) => (sum += x) > all * (isDeep(len) ? 0.62 : 0.56)) + 1; if (idea > 6) at = Math.min(at, idea); return Math.max(5, Math.min(lines.length - 3, at)); };
 /** Somebody who only hears the first half. If they can guess the ending, so can everybody. */
@@ -414,14 +389,16 @@ ${s.script.map((l, i) => i + 1 + '. ' + l.text).join('\n')}
 A test viewer heard only the first ${cuts[k]} lines and guessed the ending: ${JSON.stringify(arr(guesses[k]?.guesses).slice(0, 3))}${+guesses[k]?.leaves ? ` They would have left at line ${num(guesses[k].leaves, 1, 200, 1)}: ${str(guesses[k].why, 200)}` : ' They would have kept watching.'}`).join('\n\n')}
 
 Compare them on this, most important first:
-1. Can a ten year old follow it in one go? A story that loses them loses.
-2. Did the test viewer guess the real ending? A guessed ending loses to one nobody guessed.
-3. Would somebody send it to their mom, dad, brother or friend? For which moment?
-4. Does it get going? Count the lines before something goes wrong.
-5. Is there one sight you'd remember tomorrow?
-6. Is it funny because of what happens, and not because of how it is said?
+0. Which one makes complete sense, heard once, by a ten year old? Every line follows from the one before, and you always know who, where and why. A story that jumps, hints or sounds like a list of tiny sentences can't win against one that flows.
+1. Which one would you play again, or send to somebody? Say to whom, and for which moment.
+2. Which one made you feel something at the end, without telling you what to feel?
+3. Which one made you laugh, because of who these people are and what happens?
+4. In which one did you need to know what happens next? Look for the line where something could really be lost.
+5. Which narrator is a real kid you'd want to hear another story from?
+6. Did the test viewer guess the real ending? A guessed ending is a big minus.
+If both make sense, the one people would remember tomorrow wins.
 
-Then say what the winner still needs: at most five things, each with its line. Take the best joke or moment of the loser if the winner has room for it and its rule allows it.
+Then say what the winner still needs: at most five things, each with its line. Go for the biggest wins: more at stake, a scene played out instead of told, a funnier or truer line. If a step is missing or a line doesn't follow, that comes first. Take the best joke or moment of the loser if the winner has room for it and its rule allows it.
 
 Reply with only this JSON: {"winner": 0 or 1, "why": "one sentence", "guessed": [true or false for story 0, true or false for story 1], "fix": [{"line": line number in the winner, "problem": "...", "fix": "..."}]}`;
 /** What the test viewers and the judge found, for the editor. */
@@ -436,48 +413,45 @@ export function roomSays(guess, cut, judge, k) {
 export const spinePrompt = (idea, titles, len, hero, chosen) => `You find the stories for a blocky 3D series on YouTube Shorts and TikTok. No script yet: only the bones of the best story in this idea.
 
 THE IDEA: ${idea}
-${chosen ? 'The creator chose this story, so all three keep its rule, its problem and its ending. What they add is different: the turn in the middle, the second person and the tries.\n' : ''}${titles.length ? 'Earlier episodes, so make the twist, the person at the heart of it and the ending different from: ' + titles.join('; ') + '\n' : ''}
-Almost every one-line rule has already been used in this genre, so the rule alone is worth nothing. What nobody else has is WHO it hurts, WHY, and the turn. Your first three thoughts are the ones everybody has: throw them away. But the winner has to be easy to follow.
+${chosen ? 'The creator chose this story, so all three keep its rule, its problem and its ending. What they add is different: the person, the danger, the choice and the early joke that comes back.\n' : ''}${titles.length ? 'Earlier episodes, so make the turn, the person at the heart of it and the ending different from: ' + titles.join('; ') + '\n' : ''}
+Almost every one-line rule has been used in this genre, so the rule alone is worth nothing. What nobody else has is WHO it happens to, what they'd give up, and the turn. Your first three thoughts are the ones everybody has: throw them away.
 
-${senseFor(isDeep(len))}
+${HEART(isDeep(len))}
 
-${QUICK}
+${TRUE_RULE(isDeep(len))}
 
 ${FRESH}
 
-${mysteryFor(isDeep(len))}
-${isDeep(len) ? '\n' + DEEP + '\n' : ''}
 ${RULE_TEST}
 
 ${TWISTS}
 
-Work out THREE different stories, each with another twist kind and another person at the heart of it. If the idea gives a twist and a climax, make one of the three the strongest version of that. Then judge them like this:
-- Does it pass the retell test? If not, it loses, however clever it is.
-- Can you tell the twist in one sentence, and does it make you go "oh"?
-- Look back from the twist. Does an early joke suddenly mean something else?
+Work out THREE different stories, each with another twist kind, another person at the heart of it and another kind of danger. If the idea gives a twist and a climax, make one of the three the strongest version of that. Start each one from the choice and the turn, and work back to the jokes that hide them. Then judge them like this:
+- Tell it to a friend. Do they lean in, or do they nod? Nodding loses.
+- Do you laugh in the first ten seconds, and does your stomach drop near the end?
+- What does it cost the narrator? If the answer is "nothing much", it loses.
+- Look back from the turn. Does an early joke suddenly hurt, or suddenly make sense?
 - Would the story fall apart if you swapped the rule for another one? It should.
-- Is somebody quietly kind, and does nobody point it out?
-- Is there a question you'd stay for, and is its answer NOT the first thing you'd guess?
-- Could a sharp viewer have worked it out? If the clue isn't there, it's a cheat.
 - Could you guess the ending from the first ten seconds? Then it loses.
+- Tell it in five sentences joined by "so", "but" and "because". If a join doesn't hold, or somebody would ask "wait, why?", it loses, however clever it is.
 ${isDeep(len) ? '- Does the turn in the middle follow from the rule, or could it have been any bad luck? Bad luck loses.\n- Take out the second person. If the story still works, it loses.\n' : ''}- Would somebody send this to a parent, a brother or a friend? Who, exactly?
-The narrator is always ${HERO.name}, a boy of about ten in a red hoodie. ${len === 'short' ? 'It has to fit in about 60 seconds, so two plants and two tries are enough.' : `It has to carry about ${SIZES[len].secs} seconds.`}
+The narrator is always ${HERO.name}, a boy of about ten in a red hoodie. ${len === 'short' ? 'It has to fit in about 60 seconds, so one person, one danger and one turn are enough.' : `It has to carry about ${SIZES[len].secs} seconds.`}
 ${canShow()}
 ${SAFE}
 
 Reply with only this JSON: {"stories": [three of ${spineShape(isDeep(len))}], "best": the number of the best one, 0, 1 or 2, "second": the number of the next best}`;
 /** The two best stories, best first. */
 export const pickSpines = (a) => { const good = (x) => x?.rule && x?.twist, s = arr(a?.stories), order = [s[a?.best], s[a?.second], ...s].filter(good); return (order.length ? [...new Set(order)] : good(a) ? [a] : []).slice(0, 2); };
-// The rules of the craft, for the size of the story. A longer one swaps the short story's pull and beats for its own.
-const craft = (len, pull) => { const d = isDeep(len); return [senseFor(d), QUICK, mysteryFor(d), d ? DEEP : pull && PULL, d ? DEEP_BEATS : BEATS, lineRules(d), PUNCH].filter(Boolean).join('\n\n'); };
+// The craft, for the size of the story.
+const craft = (len) => { const d = isDeep(len); return [HEART(d), VOICE(d), TRUE_RULE(d), BEATS(d)].join('\n\n'); };
 /** Step 2: write it. */
-export const storyPrompt = (idea, titles, len, hero, spine, chosen) => `Write the story for one ${SIZES[len].secs} second episode of a blocky 3D story series for YouTube Shorts and TikTok. Another step turns it into pictures, so give only the story, the cast and the spoken lines.
+export const storyPrompt = (idea, titles, len, hero, spine, chosen) => `You are the best storyteller on YouTube Shorts. People follow every word, laugh on the way, and feel it at the end. Write the story for one ${SIZES[len].secs} second episode of a blocky 3D story series for YouTube Shorts and TikTok. Another step turns it into pictures, so give only the story, the cast and the spoken lines.
 
-${spine ? 'THE STORY TO WRITE (keep its rule, plants, twist and last line; make everything else funnier and more exact):\n' + JSON.stringify(spine) : chosen ? 'THE STORY TO WRITE (it is chosen, so keep its rule, its problem and its ending. Add what it still needs: the clue in plain sight, two plants, the exact number or clock, and why each try fails. Tell it back in five plain sentences before you write a line):\n' + idea : 'THE IDEA: ' + idea}
+${spine ? 'THE STORY TO WRITE (keep its rule, its person, the choice and the turn. These are only the bones: how it is told is up to you. Put in whatever step is missing so that it all makes sense):\n' + JSON.stringify(spine) : chosen ? 'THE STORY TO WRITE (it is chosen, so keep its rule, its problem and its ending. Add what it still needs: a want that hurts, somebody to love, real danger, a choice that costs something, and an early joke that comes back):\n' + idea : 'THE IDEA: ' + idea}
 ${titles.length ? 'Earlier episodes, so no joke, person or ending from these: ' + titles.join('; ') + '\n' : ''}
-${craft(len, true)}
+${craft(len)}
 
-THE SIZE: ${span(len)} spoken words in all, ${SIZES[len].lines} lines, one short line for each picture.
+THE SIZE: ${span(len)} spoken words in all, ${SIZES[len].lines} lines, one full line for each picture.
 - ${heroNote()} ${SIZES[len].others} others, each easy to tell apart by hair, shape and one strong colour. Give everyone who speaks their own voice.
 - ${TOWNSFOLK}
 - The title names the twist or the person, not the rule: "In this town, my dog owns me", not "In this town, whatever you point at is yours".
@@ -487,22 +461,30 @@ ${GOLD(len)}
 ${canShow()}
 ${SAFE}
 
+${FINISH}
+
 Reply with only this JSON:
 ${STORY_SHAPE(isDeep(len))}`;
 /** Step 3: a hard edit. "found" is what the studio's own check caught. */
-export const editPrompt = (story, len, found = []) => `You are a story editor. Your one job is that a ten year old who hears this once understands every line, and cares how it ends.
+export const editPrompt = (story, len, found = []) => `You are the script doctor people call when a story is nearly great. You make it easy to follow, you make it flow, and then you make it hit harder.
 
 ${JSON.stringify(story)}
-${found.length ? '\nALREADY FOUND WRONG, so fix every one:\n' + found.map((f) => '- ' + f.text).join('\n') + '\n' : ''}
-FIRST, tell it back in ${isDeep(len) ? 'seven' : 'five'} plain sentences. If you can't, the story is too complicated: ${isDeep(len) ? 'make a step simpler or cut a joke until you can, but keep the turn in the middle and the second person' : 'cut a person, a step or a joke until you can'}.
-SECOND, go line by line and ask "why did that happen?" If the line before doesn't answer it, add the reason or cut the line.
-THIRD, check the rule. Does it work the same way every single time? Is the plan explained before it works, and the twist explained when it lands?
-FOURTH, cut every joke and detail that isn't part of the story, even the good ones.
-FIFTH, now make what is left alive. Find the four flattest lines and give each an exact person, thing or number, or an action nobody expects. Find the spoken lines of the others and make each one something only that person would say. Check that the running joke comes back a third time. Never trade away a line that explains the rule or the plan.
+${found.length ? '\nNOTES FROM THE ROOM. Fix what is true in them, in the way a storyteller would, inside the lines. Skip a note that is not true:\n' + found.map((f) => '- ' + f.text).join('\n') + '\n' : ''}
+1. DOES IT MAKE SENSE? Go through it line by line. For each line say to yourself how it follows from the one before. Where it doesn't, or a step, a reason, a place or a name is missing, write that into the line.
+2. DOES IT FLOW? Join tiny sentences and fragments into whole ones, with so, because, but, when and until. Read three lines in a row out loud: it has to sound like one kid telling one story.
+3. THE HEART. What the narrator wants, what they did to start the trouble, who can be lost, and what the choice costs. If one of those is weak, fix it.
+4. THE EARLY THING THAT COMES BACK. It is said clearly the first time, and the second time nobody can miss what it means.
+5. SCENES. Play out the two biggest moments: what somebody does, a line of talk, an answer nobody expected.
+6. FUNNY. The two flattest lines get a more exact or a funnier picture, and still follow from the line before.
+Keep the best lines as they are.
 
 ${craft(len)}
 
-${span(len)} spoken words in all, ${SIZES[len].lines} lines. Keep the same JSON shape, the same cast ids, the "beat" on every line, the "plants" and the "mystery" with its line numbers put right. Reply with only the improved JSON.`;
+${span(len)} spoken words in all, ${SIZES[len].lines} lines. Keep the same JSON shape, the same cast ids, the "beat" on every line, the "plants" and the "mystery" with its line numbers put right.
+
+${FINISH}
+
+Reply with only the improved JSON.`;
 /** The second repair only touches the lines that are still wrong. "facts" is for old gear. */
 export const patchPrompt = (story, found, facts, len = 'short') => `You are the last editor of a ${facts ? 'one minute video about a strange old object' : `${SIZES[len].secs} second story`}. It is nearly right. Fix only what is on the list and leave every other line alone.
 
@@ -515,7 +497,7 @@ ${found.map((f) => '- ' + f.text).join('\n')}
 
 For each problem, find the line where it has to be fixed: often the one before the line that confused somebody. Change as few lines as you can, and check that the lines around them still follow. If it is too long, cut whole lines the story can do without. If a problem isn't real, skip it.
 
-${facts ? MAN_LINES : senseFor(isDeep(len)) + '\n\n' + lineRules(isDeep(len))}
+${facts ? MAN_LINES : VOICE(isDeep(len)) + '\n\n' + TRUE_RULE(isDeep(len))}
 
 Reply with only this JSON: {"changes": [{"line": the number of the line you replace, "lines": [{${facts ? '' : '"who": cast id, '}"text": "the new line", "see": "what the picture shows, under 12 words"}]}]}
 "lines" holds one new line, two or three when one has to be split or a step was missing, or none to cut the line.`;
@@ -551,7 +533,7 @@ THE PICTURES
 - Two actors facing "each other" stand at left and right. Put a counter "at": "front". Moon, sun, cloud, star and balloon can go in the "sky". Mark a prop "key": true if it has to stay in the picture.
 - Change the music when the danger starts ("tense"), and again when it's over. Use "music": "none" for the one quiet moment before the turn.
 - Creatures act too: roar, attack, stomp, fly, sleep, sit, eat, scared, dance. A monster's first shot is "low" and "wide", with somebody small in front of it.
-- If the script has a power, a fight, magic or a disaster in it, SHOW it with "powers" and "effect". If it has none, use no powers.
+- If the script has a power, magic or a disaster in it, SHOW it with "powers" and "effect". If two people clash, chase or duel, SHOW it with "fight". If the story has none of that, use neither.
 - A sound where something happens, in about a third of the shots.
 - THE STUDIO DRAWS THESE BY ITSELF, so pick the word that sets them off: "shocked" gives a burst and an exclamation mark, "angry" steam, "nervous" sweat, "crying" flying tears, "laughing" laugh lines, "smug" a glint, "proud" sparkles, "asleep" floating Zs, "think" a question mark, "dance" notes. "run", "jump", "stomp" and "fall over" kick up dust, a fall shakes the picture, and "hold up" makes the thing shine. Use each of them where the moment is, not all the time: at most one shot in three.
 - COMIC TIMING. Set up in one shot, land it in the next. The thing that goes wrong gets its own shot of 0.6 to 0.9 seconds with nobody talking, then the face of the person it happened to.
@@ -711,7 +693,7 @@ const MAN_SHOTS = () => ` "shots": [{"fig": "short caption, under 20 characters"
    "zoom": {"x": ..., "y": ..., "k": 1.2 to 3}, "big": {"text": "1942", "sub": "a few words", "y": 40}, "stamp": "NOT PROVEN", "stampY": 640,
    "timeline": [{"year": "1942", "text": "..."}],
    ${LINES}, "sound": one of ${list(SFX)}, "pause": 0.2}]`;
-const MAN_SHAPE = () => `{\n${MAN_HEAD()}\n${MAN_OBJECTS}\n${MAN_SHOTS()}\n}`;
+export const MAN_SHAPE = () => `{\n${MAN_HEAD()}\n${MAN_OBJECTS}\n${MAN_SHOTS()}\n}`;
 const manualIntro = (idea, facts, story) => `THE OBJECT: ${idea}
 WHAT IT REALLY LOOKS LIKE: ${JSON.stringify({ looks: facts?.looks, howItWorks: facts?.howItWorks })}
 THE SCRIPT, finished and checked:
@@ -770,7 +752,7 @@ THE SHOT NOW: ${JSON.stringify(shots[i])}
 The shape of an episode and the only words allowed:
 ${ep.show === 'town' ? TOWN_SHAPE(Object.keys(ep.places || {})) : MAN_SHAPE()}
 ${SAFE}
-${ep.show === 'town' ? LINE_RULES : MAN_LINES}
+${ep.show === 'town' ? VOICE(false) : MAN_LINES}
 ${ep.show === 'town' ? `If the creator wants a place that neither the list nor "places" in the episode has, design it: add "newPlace": {"name": "short plain name", "design": {...}} to the shot and use that name as its "place". Use a place that is already there when it truly fits.\n${DESIGN()}\nIf the creator wants a creature or an object nobody has built yet, design it: add "creatures": {"short plain name": {...}} or "things": {"short plain name": {...}} to the shot and use that name as a "thing".\n${MAKING()}\n\n${POWER_HELP()}\n` : ''}Reply with only the new JSON for that one shot (one object from "shots").`; };
 const spoken = (ep) => ep.shots.reduce((n, s) => n + (s.lines || []).reduce((m, l) => m + l.text.split(/\s+/).length, 0), 0);
 const byShot = (ep) => ep.show === 'town' && ep.shots.length > 56; // too much to write out again in one answer
@@ -783,7 +765,7 @@ THE EPISODE: ${JSON.stringify(byShot(ep) ? { ...ep, shots: ep.shots.map((s, i) =
 The shape and the only words allowed:
 ${ep.show === 'town' ? TOWN_SHAPE(Object.keys(ep.places || {})) : MAN_SHAPE()}
 ${SAFE}
-${ep.show === 'town' ? senseFor(deep) + '\n\n' + (deep ? DEEP_BEATS : BEATS).replace(/ Put the number on every line as "beat"\./, '') + '\n\n' + lineRules(deep) + '\nKeep to this shape and these line rules wherever the creator\'s wish allows it.' : MAN_LINES}
+${ep.show === 'town' ? [HEART(deep), VOICE(deep), TRUE_RULE(deep), BEATS(deep).replace(/ Put the number on every line as "beat"\./, '')].join('\n\n') + '\nKeep to this wherever the creator\'s wish allows it.' : MAN_LINES}
 ${ep.show === 'town' ? `The episode may carry its own places: "places": {"short plain name": {the design}}. Keep the ones that are used. If the change needs somewhere the studio doesn't have, add a design there and use its name in the shots, up to 4 in all.\n${DESIGN()}\nIt may carry its own "creatures" and "things" in the same way.\n${MAKING()}\n\n${POWER_HELP()}\n` : ''}${byShot(ep) ? `Reply with only what changes, as this JSON: {"changes": [{"shot": the number of the shot you replace, "shots": [the new shots in its place, or none to cut it]}]}. Add "title", "bigTitle", "description", "music", "cast", "places", "creatures" or "things" only when they change, and then give them whole. Put a new shot in by replacing the one before it with both. Every shot you leave out stays as it is, so check that the lines around a change still follow.` : 'Reply with only the whole new episode as JSON.'}`; };
 /** The whole episode after such an answer, whether it holds everything or only the changed shots. */
 export function rewritten(ep, a) {
@@ -822,7 +804,7 @@ export function watched(ep, a) {
 }
 
 // ---------- the director: a last pass over the pictures, done here, so every new video gets it at no cost ----------
-const NEAR = ['close', 'face', 'mid'], plainShot = (s) => !s.crowd && !s.powers?.length && s.cut !== false && !['wide', 'high', 'over', 'low'].includes(s.camera) && !(s.props || []).some((p) => p.key) && !(s.actors || []).some((a) => a.lift || a.depth || a.on || a.do === 'hold up' || a.do === 'fall over' || a.then?.spot || a.then?.size || a.then?.poof);
+const NEAR = ['close', 'face', 'mid'], plainShot = (s) => !isFight(s) && !s.crowd && !s.powers?.length && s.cut !== false && !['wide', 'high', 'over', 'low'].includes(s.camera) && !(s.props || []).some((p) => p.key) && !(s.actors || []).some((a) => a.lift || a.depth || a.on || a.do === 'hold up' || a.do === 'fall over' || a.then?.spot || a.then?.size || a.then?.poof);
 const REACT = { shocked: ['gasp', 'freeze', 'hands up'], scream: ['hands up', 'panic', 'gasp'], nervous: ['scared', 'look around', 'shiver'], worried: ['think', 'look around', 'scared'], laughing: ['laugh', 'clap', 'fist pump'], proud: ['hands on hips', 'flex', 'bow'], smug: ['crossed arms', 'lean in', 'hands on hips'], sad: ['cry', 'look back', 'sit down'], angry: ['stomp', 'hands on hips', 'crossed arms'], happy: ['nod', 'cheer', 'clap', 'hop'], crying: ['cry'], sly: ['lean in', 'look around', 'whisper'], flat: ['shrug', 'crossed arms', 'nod'] };
 /** Fixes what makes a video feel flat: the same picture twice in a row, one kind of camera move all the way through, somebody heard but not seen, music that never changes, people who only stand there. "script" carries the beats. Changes nothing the writer chose on purpose. */
 export function direct(ep, script = []) {
@@ -850,5 +832,5 @@ export function direct(ep, script = []) {
 export function checks(ep, tl, voiced) {
   const out = [], words = ep.shots.reduce((n, s) => n + (s.lines || []).reduce((m, l) => m + l.text.split(/\s+/).length, 0), 0), first = ep.shots[0]?.lines?.[0]?.text || ''; const add = (ok, text) => out.push({ ok, text });
   add(tl.total >= 45 && tl.total <= 180, `${Math.round(tl.total)} seconds long${voiced ? '' : ' (a guess until the voices are made)'}${tl.total > 180 ? ': too long for a YouTube Short, which stops at 3 minutes. Cut a few shots' : tl.total < 45 ? ': short. Aim for about a minute' : ''}`); add(first.split(/\s+/).length <= 16, first.split(/\s+/).length <= 16 ? 'The first line is short enough to hook' : 'The first line is long: try under 16 words'); if (ep.show === 'town') add(/^in this town/i.test(first), 'Opens with "In this town"');
-  const long = ep.shots.findIndex((s, i) => tl.shots[i].dur > (ep.show === 'town' && s.cut !== false ? 9 : 5.5)); const per = tl.total / Math.max(1, ep.shots.length); if (ep.show === 'town') add(per < 3.2, per < 3.2 ? 'The pictures change fast enough' : 'Few shots for its length: add reactions and examples'); add(long < 0, long < 0 ? 'No picture stays up too long' : `Shot ${long + 1} stays up ${tl.shots[long].dur.toFixed(1)} seconds: split it`); if (ep.show === 'manual') add((ep.sources || []).length >= 2, (ep.sources || []).length >= 2 ? `${ep.sources.length} sources listed. Open them and check the facts yourself` : 'Fewer than two sources: check every fact before posting'); void words; if (ep.show === 'town') { const bad = gradeScript(ep.shots.flatMap((s) => s.lines || []), { length: false }), has = (...k) => bad.find((b) => k.includes(b.id)), row = (good, ...k) => { const b = has(...k); add(!b, b ? b.text : good); }; row('The narrator carries the story', 'chat'); row('The rule has a number or a clock in it', 'cost'); row('The lines are short enough to say', 'pace'); row('Each line follows from the last', 'clear'); row('No stock phrases', 'stock'); row('The ending comes back to the rule', 'circle'); row('The sentences change length', 'rhythm'); } else { const bad = gradeGear(ep.shots.flatMap((s) => s.lines || [])), row = (good, id) => { const b = bad.find((q) => q.id === id); add(!b, b ? b.text : good); }; row('The first line is an odd fact', 'hook'); row('No stock phrases', 'stock'); row('It has exact numbers or dates', 'exact'); row('It ends on a fact, not a lesson', 'end'); } return out;
+  const long = ep.shots.findIndex((s, i) => tl.shots[i].dur > (ep.show === 'town' && s.cut !== false ? 9 : 5.5)); const per = tl.total / Math.max(1, ep.shots.length); if (ep.show === 'town') add(per < 4.2, per < 4.2 ? 'The pictures change fast enough' : 'Few shots for its length: add reactions and examples'); add(long < 0, long < 0 ? 'No picture stays up too long' : `Shot ${long + 1} stays up ${tl.shots[long].dur.toFixed(1)} seconds: split it`); if (ep.show === 'manual') add((ep.sources || []).length >= 2, (ep.sources || []).length >= 2 ? `${ep.sources.length} sources listed. Open them and check the facts yourself` : 'Fewer than two sources: check every fact before posting'); void words; if (ep.show === 'town') { const bad = gradeScript(ep.shots.flatMap((s) => s.lines || []), { length: false }), has = (...k) => bad.find((b) => k.includes(b.id)), row = (good, ...k) => { const b = has(...k); add(!b, b ? b.text : good); }; row('The narrator carries the story', 'chat'); row('The rule has a number or a clock in it', 'cost'); row('The lines are short enough to say', 'pace'); row('Each line follows from the last', 'clear'); row('No stock phrases', 'stock'); row('The ending comes back to the rule', 'circle'); row('The sentences change length', 'rhythm'); } else { const bad = gradeGear(ep.shots.flatMap((s) => s.lines || [])), row = (good, id) => { const b = bad.find((q) => q.id === id); add(!b, b ? b.text : good); }; row('The first line is an odd fact', 'hook'); row('No stock phrases', 'stock'); row('It has exact numbers or dates', 'exact'); row('It ends on a fact, not a lesson', 'end'); } return out;
 }

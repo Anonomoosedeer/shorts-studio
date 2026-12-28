@@ -21,9 +21,11 @@ export function createJuice(fx) {
   return {
     /** The up and down of a body over the last half second: how much it stretches now, and when it last landed. */
     bounce(doing, airAt, since) {
-      if (!AIRBORNE.has(doing)) return null; const A = []; for (let i = -1; i <= 12; i++) A.push(airAt(Math.max(0, since - i * 0.04))); const v = (A[0] - A[2]) / 0.08; let land = null, off = null;
-      for (let i = 1; i < 12 && since - i * 0.04 > 0; i++) { if (land === null && A[i] <= 0.025 && A[i + 1] > 0.025) land = i * 0.04 - (0.025 - A[i]) * 0.2; if (off === null && A[i] > 0.025 && A[i + 1] <= 0.025) off = i * 0.04; }
-      let k = A[1] > 0.03 ? clamp(Math.abs(v) * 0.035, 0, 0.1) : 0; if (A[1] <= 0.03 && land !== null && land < 0.3) k = -0.13 * S(clamp(land / 0.22) * Math.PI) * clamp(Math.max(...A) * 5); return { k, land, off, high: Math.max(...A) };
+      if (!AIRBORNE.has(doing)) return null; const A = [], up = (w) => airAt(Math.max(0, w)); for (let i = -1; i <= 12; i++) A.push(up(since - i * 0.04)); const v = (A[0] - A[2]) / 0.08; let land = null, off = null;
+      const edge = (i) => { let lo = since - i * 0.04, hi = lo + 0.04; const was = up(lo) > 0.025; for (let n = 0; n < 7; n++) { const m = (lo + hi) / 2; if (up(m) > 0.025 === was) lo = m; else hi = m; } return since - hi; }; // the exact moment the feet leave or touch the floor
+      for (let i = 1; i < 12 && since - i * 0.04 > 0; i++) { if (land === null && A[i] <= 0.025 && A[i + 1] > 0.025) land = Math.max(0, edge(i)); if (off === null && A[i] > 0.025 && A[i + 1] <= 0.025) off = Math.max(0, edge(i)); }
+      const q = clamp((A[1] - 0.025) / 0.12), high = Math.max(...A); let k = clamp(Math.abs(v) * 0.035, 0, 0.07) * q * q * (3 - 2 * q); if (land !== null && land < 0.3) k -= 0.1 * S(clamp(land / 0.26) * Math.PI) ** 2 * clamp(high * 5);
+      return { k, land, off, high: Math.max(...A) };
     },
     /** q: everything the town knows about one person right now */
     actor(o) {

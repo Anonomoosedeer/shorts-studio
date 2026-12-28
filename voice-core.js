@@ -1,6 +1,6 @@
 // The voice engine. voice-worker.js runs it in the background; voices.js runs it on the page if that isn't possible.
 // Speaks a line with a voice model that runs on this device. Nothing is sent anywhere.
-// Two models, same inputs and outputs: "best" is Kokoro 82M, "light" is Kitten TTS Nano (both Apache-2.0).
+// The storyteller voices have their own engine, voice-real.js. The two older models have the same inputs and outputs: "best" is Kokoro 82M, "light" is Kitten TTS Nano (both Apache-2.0).
 import * as ort from './lib/ort.wasm.min.mjs';
 import { phonemize } from './lib/phonemizer.js';
 
@@ -35,7 +35,10 @@ async function bytesOf(url, onBytes) {
   return out;
 }
 
+let real = null; // the storyteller engine, once it is asked for
 async function load(which, progress) {
+  if (which === 'real') { if (session) { await session.release().catch(() => {}); session = null; loaded = ''; } real ||= await import('./voice-real.js'); return real.load({ get, bytesOf }, progress); }
+  real?.free();
   if (loaded === which && session) return;
   if (session) { await session.release().catch(() => {}); session = null; loaded = ''; }
   const m = MODELS[which], all = new Uint8Array(m.bytes); let at = 0, got = 0;
@@ -107,7 +110,7 @@ const fix = (p) => p.replace(/ʲ/g, 'j').replace(/r/g, 'ɹ').replace(/x/g, 'k').
 const ipa = async (s) => fix((await phonemize(s, 'en-us')).join(' '));
 
 // The sounds of a line, with the range of sounds that each written word covers.
-async function sounds(text) {
+export async function sounds(text) {
   const words = text.trim().split(/\s+/).filter(Boolean), out = [], runs = [];
   let run = [];
   const spoken = sayWords(words);
@@ -147,17 +150,18 @@ export function respeed(wave, a, b, pitch) {
   return out;
 }
 
-async function speak({ text, voice, speed, pitch, model, tight, manner }) {
-  const { str, words } = await sounds(text), light = model === 'light', table = light ? LIGHT_IDS : tokens;
+// A line on its own is always read the same way: up, along, down. So the storyteller speaks a whole passage in one go ("parts": its lines), and the sound is cut back into lines afterwards.
+async function speak({ text, parts, voice, speed, pitch, model, tight }) {
+  if (parts) text = parts.join(' '); const { str, words } = await sounds(text), light = model === 'light', table = light ? LIGHT_IDS : tokens;
   const ids = [0], place = new Int32Array(str.length + 1); let k = 0;
   for (const ch of str) { for (let i = 0; i < ch.length; i++) place[k++] = ids.length; const id = table[ch]; if (id !== undefined) ids.push(id); }
   place[k] = ids.length; if (light) ids.push(10); ids.push(0);
   if (ids.length > 505) throw new Error('This line is too long to say in one go. Split it in two.');
   const book = light ? 'light' : 'best', names = STYLES[book];
   if (!styles.has(book)) { const r = await get(new URL('voices/' + (light ? 'light-styles' : 'best-styles-3') + '.bin', import.meta.url).href); styles.set(book, new Float32Array(await r.arrayBuffer())); }
-  const all = styles.get(book), size = all.length / names.length, st = all.subarray(names.indexOf(voice) * size, (names.indexOf(voice) + 1) * size), row = Math.min(light ? text.length : Math.max(ids.length - 2, 0), st.length / 256 - 1);
-  // The first half of a style is the sound of a voice, the second half is how it moves: its melody and timing. A voice can borrow another one's.
-  const style = st.slice(row * 256, row * 256 + 256); if (manner && names.includes(manner)) { const at = names.indexOf(manner) * size + row * 256; style.set(all.subarray(at + 128, at + 256), 128); }
+  const all = styles.get(book), size = all.length / names.length, row = Math.min(light ? text.length : Math.max(ids.length - 2, 0), size / 256 - 1), mix = voice.split('+'), style = new Float32Array(256);
+  // "a+b" is a voice half way between two others.
+  for (const v of mix) { const at = names.indexOf(v) * size + row * 256; for (let i = 0; i < 256; i++) style[i] += all[at + i] / mix.length; }
   const out = await session.run({
     input_ids: new ort.Tensor('int64', BigInt64Array.from(ids, BigInt), [1, ids.length]),
     style: new ort.Tensor('float32', style, [1, 256]),
@@ -165,15 +169,22 @@ async function speak({ text, voice, speed, pitch, model, tight, manner }) {
   });
   const wave = out.waveform.data, dur = Array.from((out.durations || out.duration).data, Number), sum = dur.reduce((a, b) => a + b, 0), unit = wave.length / sum;
   const edge = [0]; for (const d of dur) edge.push(edge[edge.length - 1] + d * unit);
-  // Trim the silence at both ends, then raise or lower the voice by playing it at another speed.
-  let a = 0, b = wave.length - 1; const quiet = 0.012; while (a < b && Math.abs(wave[a]) < quiet) a++; while (b > a && Math.abs(wave[b]) < quiet) b--;
-  a = Math.max(0, a - 480); b = Math.min(wave.length, b + 1200);
-  const pcm = respeed(wave, a, b, pitch), n = pcm.length;
-  const fade = Math.min(240, n >> 2); for (let i = 0; i < fade; i++) { pcm[i] *= i / fade; pcm[n - 1 - i] *= i / fade; }
-  const t = (s) => Math.min(n / RATE, Math.max(0, (s - a) / pitch / RATE));
-  const timed = words.map(([w, x, y]) => [w, t(edge[place[x]]), t(edge[place[y]])]);
-  Object.values(out).forEach((o) => o.dispose?.());
-  return tight ? tighten(pcm, timed, tight) : { pcm, rate: RATE, words: timed };
+  // Cuts out one stretch, trims the silence at both ends, then raises or lowers the voice by playing it at another speed.
+  const piece = (from, to, own, rest) => {
+    let a = from, b = to - 1; const quiet = 0.012; while (a < b && Math.abs(wave[a]) < quiet) a++; while (b > a && Math.abs(wave[b]) < quiet) b--;
+    a = Math.max(from, a - 480); b = Math.min(to, b + rest);
+    const pcm = respeed(wave, a, b, pitch), n = pcm.length, fade = Math.min(240, n >> 2); for (let i = 0; i < fade; i++) { pcm[i] *= i / fade; pcm[n - 1 - i] *= i / fade; }
+    const t = (s) => Math.min(n / RATE, Math.max(0, (s - a) / pitch / RATE)), timed = own.map(([w, x, y]) => [w, t(edge[place[x]]), t(edge[place[y]])]);
+    return tight ? tighten(pcm, timed, tight) : { pcm, rate: RATE, words: timed };
+  };
+  let made; if (!parts) made = piece(0, wave.length, words, 1200); else {
+    const cuts = [0], groups = []; let at = 0; for (const p of parts) { const n = p.trim().split(/\s+/).filter(Boolean).length; groups.push(words.slice(at, at + n)); at += n; }
+    for (let g = 1; g < groups.length; g++) { // the quietest moment between the last word of one line and the first word of the next
+      const x = Math.max(cuts[g - 1] + 1, Math.floor(edge[place[groups[g - 1].at(-1)[2]]] - 1200)), y = Math.min(wave.length - 1, Math.ceil(edge[place[groups[g][0][1]]] + 1200)); let best = x, low = Infinity;
+      for (let i = x; i + 240 <= y; i += 60) { let s = 0; for (let k = i; k < i + 240; k++) s += wave[k] * wave[k]; if (s < low) { low = s; best = i + 120; } } cuts.push(best); }
+    cuts.push(wave.length); made = { parts: groups.map((g, i) => piece(cuts[i], cuts[i + 1], g, 2600)) }; // a line keeps a little of the natural pause after it
+  }
+  Object.values(out).forEach((o) => o.dispose?.()); return made;
 }
 
 // The fast "in this town" delivery: silences inside a line are cut down to a breath, a longer one after a sentence than after a comma, so the phrases can be heard.
@@ -192,7 +203,7 @@ export function handle(data, post, viaPage) {
       await load(data.model, (p) => post({ id: data.id, progress: p }));
       if (data.warm) { post({ id: data.id, done: {} }); return; }
       post({ id: data.id, progress: 1 });
-      const r = await speak(data); post({ id: data.id, done: r }, [r.pcm.buffer]);
+      const r = data.model === 'real' ? await real.speak(data, { sounds, sayWords, respeed, tighten }) : await speak(data); post({ id: data.id, done: r }, (r.parts || [r]).map((x) => x.pcm.buffer));
     } catch (e) { post({ id: data.id, error: String(e?.message || e) }); }
   });
 }

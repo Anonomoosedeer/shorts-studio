@@ -1,4 +1,5 @@
 // Works out when every shot, line and word happens. Both shows use it.
+import { needs } from './fight-list.js';
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const lerp = (a, b, p) => a + (b - a) * p;
 export const ease = (a, b, t) => { const p = clamp((t - a) / (b - a || 1e-6)); return p * p * (3 - 2 * p); };
@@ -12,7 +13,7 @@ export function feel(text) {
 }
 
 // The key a voice take is stored under. If the words or the voice change, the take is made again.
-export const takeKey = (line, cast, model) => ['d2', model, cast?.voice, cast?.speed, cast?.pitch, line.whisper ? 'w' : '', line.text].join('|');
+export const takeKey = (line, cast, model) => cast?.file && !line.whisper ? ['own', cast.file, line.text].join('|') : [model === 'real' ? 'd5' : 'd3', model, cast?.voice, cast?.speed, cast?.pitch, line.whisper ? 'w' : '', line.text].join('|');
 
 function guess(text, k = 0.68) { // word times before there is a voice
   const w = text.split(/\s+/).filter(Boolean); let t = 0; const out = [];
@@ -27,14 +28,15 @@ export function buildTimeline(ep, takes) {
     const start = t; let at = t + (si === 0 ? 0.04 : ep.show === 'town' ? 0.05 : 0.14); const own = [];
     (sh.lines || []).forEach((ln, li) => {
       if (!ln.text) return;
-      const cast = ep.cast.find((c) => c.id === ln.who) || ep.cast[0], take = takes?.get(takeKey(ln, cast, ep.model)) || guess(ln.text, cast?.voice === 'town narrator' ? 0.605 / (cast.speed || 1) : undefined); // the narrator talks faster than the rest (measured)
+      const cast = ep.cast.find((c) => c.id === ln.who) || ep.cast[0], take = takes?.get(takeKey(ln, cast, ep.model)) || guess(ln.text, cast?.voice === 'town narrator' ? 0.6 / (cast.speed || 1) : undefined); // the narrator talks faster than the rest (measured)
+      const f = cast?.file ? clamp(cast.fast || 1, 0.8, 1.5) : 1; // a narration from a file can be played a little faster
       if (li) at += clamp(ln.gap ?? (ep.show === 'town' ? 0.1 : 0.2), 0, 2.5);
-      const L = { shot: si, line: li, who: ln.who, whisper: !!ln.whisper, gain: feel(ln.text).gain, start: at, dur: take.dur, env: take.env, pcm: take.pcm, rate: take.rate, words: take.words.map(([w, a, b]) => [w, at + a, at + b]) };
-      lines.push(L); own.push(L); at += take.dur;
+      const L = { shot: si, line: li, who: ln.who, whisper: !!ln.whisper, gain: feel(ln.text).gain, start: at, dur: take.dur / f, env: f === 1 || !take.env ? take.env : Array.from({ length: Math.ceil(take.env.length / f) }, (_, i) => take.env[Math.min(take.env.length - 1, Math.round(i * f))]), pcm: take.pcm, rate: take.rate * f, words: take.words.map(([w, a, b]) => [w, at + a / f, at + b / f]) };
+      lines.push(L); own.push(L); at += take.dur / f;
     });
     const rest = ep.show !== 'town' ? 0.16 : si === ep.shots.length - 1 ? 0.5 : ep.shots[si + 1].music === 'none' ? 0.3 : 0.05; // a held breath before the quiet moment, and an ending that gets to land
     const end = own.length ? at + clamp(sh.pause ?? rest, 0, 3) : start + clamp(sh.seconds ?? 1.4, 0.6, 5);
-    shots.push({ start, dur: Math.max(0.7, end - start), lines: own }); t = start + Math.max(0.7, end - start);
+    const dur = Math.max(0.7, needs(sh), end - start); shots.push({ start, dur, lines: own }); t = start + dur;
   });
   return { total: t + 0.12, shots, lines };
 }
