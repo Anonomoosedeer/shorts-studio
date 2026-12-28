@@ -1,4 +1,4 @@
-// The storyteller voices: Phonon 31M by Gradium (Apache-2.0), running on this device. It says a whole passage the way a person would, breath and all.
+// The voices: Phonon 31M by Gradium (Apache-2.0), running on this device. It says a whole passage the way a person would, breath and all.
 import init, { Model } from './lib/phonon_tts.js';
 import { align } from './align.js';
 const RATE = 24000, PARTS = 3, BYTES = 64512352, ONE = 256136, PACE = 0.15; // PACE: how long the voices take over their words. Below 0 is quicker
@@ -37,7 +37,7 @@ export function polish(x) {
   let s = 0, m = 0; for (const v of y) if (Math.abs(v) > 0.02) { s += v * v; m++; } const g = 0.13 / (Math.sqrt(s / (m || 1)) || 1); let e = 0; const up = 1 - Math.exp(-1 / (0.004 * RATE)), dn = 1 - Math.exp(-1 / (0.09 * RATE));
   for (let i = 0; i < n; i++) { const v = y[i] * g, a = Math.abs(v); e += (a > e ? up : dn) * (a - e); const over = Math.max(1, e / 0.1); y[i] = Math.tanh(v * over ** -0.5 * 1.3) * 0.84; } return y;
 }
-/** Same job as the other voices: a line, or a passage cut back into its lines, each with the time of every word. */
+/** Speaks a line, or a passage cut back into its lines, each with the time of every word. */
 export async function speak({ text, parts, voice, speed, pitch, tight }, { sounds, sayWords, respeed, tighten }) {
   if (parts) text = parts.join(' '); const written = text.trim().split(/\s+/).filter(Boolean), { str, words } = await sounds(text), said = sayWords(written).join(' ').replace(/…/g, '...').replace(/\s+/g, ' ').trim();
   // Now and then a reading skips or adds something. The timing shows it, and then it is read again.
