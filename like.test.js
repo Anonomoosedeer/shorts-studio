@@ -1,7 +1,7 @@
 // Run with: node --test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readLink, asVideo, cleanLike, likeNote } from './like.js';
+import { readLink, asVideo, cleanLike, likeNote, cleanLearned, learnedNote, wishText } from './like.js';
 
 const ID = '6718335390845095173';
 test('finds the video in every kind of full TikTok link', () => {
@@ -28,4 +28,16 @@ test('hands each step its own notes, and nothing without a reference', () => {
   const like = { look: 'NEON', story: 'TWIST', effects: '' };
   assert.equal(likeNote(undefined, 'story'), ''); assert.equal(likeNote(like, 'effects'), '');
   const s = likeNote(like, 'story'); assert.match(s, /TWIST/); assert.doesNotMatch(s, /NEON/); assert.match(likeNote(like, 'look', 'effects'), /NEON/);
+});
+test('learns from a new video without losing what it knew', () => {
+  const old = { story: ['a'], pictures: ['b'], missing: ['c'] };
+  assert.deepEqual(cleanLearned({ story: [' a ', 'd\nd', 'A', '', 5], missing: [] }, old), { story: ['a', 'd d'], pictures: ['b'], missing: [] });
+  assert.deepEqual(cleanLearned({ story: [], pictures: [] }, old), old); // an empty answer never wipes the lessons
+  assert.deepEqual(cleanLearned(null, null), { story: [], pictures: [], missing: [] });
+  assert.equal(cleanLearned({ story: Array.from({ length: 30 }, (_, i) => 'x' + i) }).story.length, 10);
+});
+test('gives a step only its own lessons, and asks for what is missing', () => {
+  const l = { story: ['HOOK'], pictures: ['LIGHT'], missing: ['LASERS'] };
+  assert.match(learnedNote(l, 'story'), /HOOK/); assert.doesNotMatch(learnedNote(l, 'story'), /LIGHT|LASERS/); assert.equal(learnedNote({ story: [], pictures: ['x'] }, 'story'), '');
+  assert.match(wishText(l), /LASERS/); assert.doesNotMatch(wishText(l), /HOOK/);
 });

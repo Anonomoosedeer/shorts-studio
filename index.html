@@ -86,6 +86,11 @@ textarea{field-sizing:content}.stage .note{color:var(--ink)}#settings .note{colo
       <p class="note" id="likesay" role="status"></p>
       <div id="likenotes" class="in" hidden><p class="note">New stories you ask for use these notes until you remove them. Change anything you like.</p><label for="like-look">Look<textarea id="like-look" rows="4" maxlength="1200"></textarea></label><label for="like-story">Story<textarea id="like-story" rows="4" maxlength="1200"></textarea></label><label for="like-effects">Effects<textarea id="like-effects" rows="4" maxlength="1200"></textarea></label><button id="likeoff">Remove the reference</button></div>
     </div></details>
+    <details class="box" id="learned" hidden><summary>What the studio has learned</summary><div class="in">
+      <p class="note">Every reference adds to this, and every new story uses it. One lesson on each line: change or delete any you don't agree with.</p>
+      <label for="learn-story">Telling stories<textarea id="learn-story" rows="6"></textarea></label><label for="learn-pictures">Making pictures<textarea id="learn-pictures" rows="6"></textarea></label>
+      <div class="in" id="wishes"><label for="learn-missing">Can't do yet<textarea id="learn-missing" rows="5"></textarea></label><p class="note">These need new code, which the studio can't write by itself. Copy the request and paste it to Claude Code to have them built.</p><button id="wishcopy">Copy the request</button></div>
+    </div></details>
     <div class="grid" id="town-opts"><label for="len">Length<select id="len"><option value="short">60 seconds</option><option value="long">90 seconds</option><option value="two">2 minutes</option><option value="three">2½ minutes</option></select></label></div>
     <p class="note" id="lennote" hidden>Longer stories get a second problem in the middle, a second important character and more tries. Writing, voices and drawing all take longer too.</p>
     <button id="write" class="go">Write it</button><div class="row"><button id="lineadd">Add to the line-up</button><button id="ideas">Give me 10 ideas</button></div><button id="linegap" class="plain" hidden>See the line-up</button>
