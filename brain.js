@@ -38,10 +38,11 @@ const noneLeft = () => { const { why, until } = usable().map((id) => away.get(id
 const QUIET = 100000; // a connection with nothing on it for this long is dead
 /** Asks once. Gives back the text and why it ended. */
 async function askOnce(id, level, prompt, { signal, onText, onState, images = [], webSearch }) {
-  const mine = new AbortController(), stop = () => mine.abort(); let timer, quiet = false, text = ''; const heard = () => { clearTimeout(timer); timer = setTimeout(() => { quiet = true; stop(); }, QUIET); };
-  if (signal?.aborted) throw fail('cancelled', 'Stopped'); signal?.addEventListener('abort', stop, { once: true }); heard();
+  const mine = new AbortController(), stop = () => mine.abort(); let timer, quiet = false, text = ''; const heard = (more = 0) => { clearTimeout(timer); timer = setTimeout(() => { quiet = true; stop(); }, QUIET + more); };
+  if (signal?.aborted) throw fail('cancelled', 'Stopped'); signal?.addEventListener('abort', stop, { once: true });
   // The thoughts are asked for only because they keep the connection busy: phones cut one that is silent for a minute.
-  const body = JSON.stringify({ contents: [{ role: 'user', parts: [...images.map(({ type, data }) => ({ inlineData: { mimeType: type, data } })), { text: prompt }] }], generationConfig: { maxOutputTokens: 65536, thinkingConfig: { thinkingLevel: level, includeThoughts: true }, ...(webSearch ? {} : { responseMimeType: 'application/json' }) }, ...(webSearch ? { tools: [{ google_search: {} }] } : {}) });
+  const body = JSON.stringify({ contents: [{ role: 'user', parts: [...images.map(({ type, data }) => ({ inlineData: { mimeType: type, data }, ...(type.startsWith('video/') ? { mediaProcessing: 'STATIC', videoMetadata: { fps: 3 } } : {}) })), { text: prompt }] }], generationConfig: { maxOutputTokens: 65536, thinkingConfig: { thinkingLevel: level, includeThoughts: true }, ...(webSearch ? {} : { responseMimeType: 'application/json' }) }, ...(webSearch ? { tools: [{ google_search: {} }] } : {}) });
+  heard(body.length / 100); // nothing comes back while a video is still on its way up, so a slow connection gets a second for every 100 KB
   try {
     const r = await google(`models/${id}:streamGenerateContent?alt=sse`, read(KEY), { method: 'POST', body, signal: mine.signal }); if (!r.ok) throw await googleTrouble(r); heard();
     let rest = '', why = '', blocked = false; const line = (l) => { if (!l.startsWith('data:')) return; let d; try { d = JSON.parse(l.slice(5)); } catch { return; } if (d.error) throw fail('upstream_error', d.error.message); if (d.promptFeedback?.blockReason) blocked = true; const c = d.candidates?.[0]; why = c?.finishReason || why; for (const p of c?.content?.parts || []) if (p.thought) onState?.('thinking'); else if (p.text) { text += p.text; onText?.({ text }); } };
