@@ -1,0 +1,21 @@
+# The site is published from gh-pages. This brings it up to date with main after every merge.
+name: Publish the site
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+  pages: write
+concurrency: publish
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git push origin HEAD:refs/heads/gh-pages
+      # A push made by a workflow may not start a Pages build by itself, so ask for one.
+      - run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
+        env:
+          GH_TOKEN: ${{ github.token }}
