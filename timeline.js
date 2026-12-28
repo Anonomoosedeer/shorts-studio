@@ -22,6 +22,7 @@ function guess(text, k = 0.68) { // word times before there is a voice
 }
 export function envelope(pcm, rate) { const h = Math.round(rate / 30), out = []; let mx = 0.001; for (let i = 0; i < pcm.length; i += h) { let s = 0; const e = Math.min(pcm.length, i + h); for (let k = i; k < e; k++) s += pcm[k] * pcm[k]; const v = Math.sqrt(s / (e - i)); mx = Math.max(mx, v); out.push(v); } return out.map((v) => v / mx); }
 
+const OUTRO = 2.8; // seconds of end card after the story
 export function buildTimeline(ep, takes) {
   const shots = [], lines = []; let t = 0;
   ep.shots.forEach((sh, si) => {
@@ -38,7 +39,7 @@ export function buildTimeline(ep, takes) {
     const end = own.length ? at + clamp(sh.pause ?? rest, 0, 3) : start + clamp(sh.seconds ?? 1.4, 0.6, 5);
     const dur = Math.max(0.7, needs(sh), end - start); shots.push({ start, dur, lines: own }); t = start + dur;
   });
-  return { total: t + 0.12, shots, lines };
+  return { total: t + 0.12 + OUTRO, outro: t + 0.12, shots, lines }; // the story ends at outro, the video at total
 }
 export const shotAt = (tl, t) => { let i = tl.shots.length - 1; while (i > 0 && t < tl.shots[i].start) i--; return i; };
 export function mouth(tl, who, t) { for (const l of tl.lines) if (l.who === who && t >= l.start - 0.02 && t < l.start + l.dur) return l.env ? clamp((l.env[Math.floor((t - l.start) * 30)] || 0) * 1.5) : 0.35 + 0.35 * Math.abs(Math.sin(t * 17)); return 0; }
@@ -70,4 +71,13 @@ export function drawCaption(g, chunks, t, o) {
 export function drawTitle(g, lines, o) { // the big words that hold the first seconds
   const L = lines.filter(Boolean).slice(0, 2); if (!L.length) return; g.save(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.translate(540, 330); if (o.tilt) g.rotate(o.tilt);
   L.forEach((s, i) => { const txt = o.upper === false ? s : s.toUpperCase(); let z = i ? 150 : 132; g.font = `${z}px ${o.font}`; const w = g.measureText(txt).width; if (w > 900) z *= 900 / w; (o.draw || outlined)(g, txt, 0, i * 136, z, i ? o.accent : o.main, o.font, o.stroke, 0.2); }); g.restore();
+}
+const ASKS = [['Like', '#2f7bff', 'M2 10h4v11H2zM8 21V10l5-8c2 0 3 1 2.5 3L14.5 9H20c1.5 0 2.3 1 2 2.5l-1.8 7.5c-.4 1.3-1.2 2-2.5 2z'], ['Subscribe', '#e5333d', 'M12 2a2 2 0 0 1 2 2c3 1 4 3.5 4 6v5l2 3H4l2-3v-5c0-2.5 1-5 4-6a2 2 0 0 1 2-2zM9.5 19.5h5a2.5 2.5 0 0 1-5 0z'], ['Comment', '#1f9d61', 'M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 5v-5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z']];
+export const ASK_AT = ASKS.map((_, i) => 0.15 + i * 0.35); // when each button lands; the sound uses it too
+/** The end card: like, subscribe and comment over the last picture, clear of the buttons YouTube puts at the right and the bottom. */
+export function drawOutro(g, t, font) {
+  g.save(); g.fillStyle = `rgba(12,9,22,${0.62 * clamp(t / 0.25)})`; g.fillRect(0, 0, 1080, 1920); g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  ASKS.forEach(([word, color, icon], i) => { const p = clamp((t - ASK_AT[i]) / 0.25); if (!p) return; const k = p + 0.18 * Math.sin(p * Math.PI) + 0.025 * Math.sin((t - i * 0.35) * 6) * p; // lands with a bounce, then keeps breathing
+    g.save(); g.translate(540, 660 + i * 220); g.scale(k, k); g.fillStyle = color; g.beginPath(); g.roundRect(-350, -88, 700, 176, 88); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 10; g.stroke(); g.fillStyle = '#fff'; g.font = `96px ${font}`; g.fillText(word.toUpperCase(), -160, 6, 430); g.translate(-295, -48); g.scale(4, 4); g.fill(new Path2D(icon)); g.restore(); });
+  g.restore();
 }
