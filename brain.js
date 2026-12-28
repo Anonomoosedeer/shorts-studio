@@ -6,8 +6,9 @@ const GOOGLE = 'https://generativelanguage.googleapis.com/v1beta/';
 const GEMINI = [{ id: 'gemini-helium', name: 'Helium, free' }, { id: 'gemini-4-hydrogen', name: 'Hydrogen, free' }, { id: 'gemini-3.8-flash', name: '3.8 Flash, free' }, { id: 'gemini-flash-latest', name: 'Flash, newest' }, { id: 'gemini-4-carbon', name: 'Carbon, needs billing on' }, { id: 'gemini-4-neon', name: 'Neon, needs billing on' }];
 const fail = (code, message, text) => Object.assign(new Error(message || code), { code, ...(code === 'cancelled' ? { name: 'AbortError' } : {}), ...(text ? { text } : {}) });
 export const connected = () => !!read(KEY), canSearch = () => !!read(SEARCH);
-// How hard it thinks. Finding, writing and editing the story get the most a model has; test viewers need less.
-const DEEPEST = ['gemini-helium', 'gemini-4-hydrogen', 'gemini-4-neon'], effort = (o) => (o.deep && DEEPEST.includes(model()) ? 'xhigh' : o.modelTier === 'complex' || o.deep ? 'high' : 'medium');
+// How hard it thinks. Not the very hardest setting: that can use up the whole answer on thinking and leave nothing written.
+// A question that comes back empty or breaks off is asked again with less thinking.
+const LEVELS = ['high', 'medium', 'low'], effort = (o, less) => LEVELS[Math.min(2, (o.modelTier === 'complex' || o.deep ? 0 : 1) + less)];
 export const models = () => { const has = read(LIST).split(','), some = GEMINI.filter((m) => has.includes(m.id)); return some.length ? some : GEMINI; };
 export const model = () => (models().find((m) => m.id === read(MODEL)) || models()[0]).id, setModel = (id) => write(MODEL, id);
 export function forget() { for (const k of [KEY, MODEL, LIST, SEARCH]) write(k, ''); }
@@ -24,18 +25,43 @@ async function googleTrouble(r) {
 const nap = (ms, signal) => new Promise((ok, no) => { const stop = () => { clearTimeout(t); no(fail('cancelled', 'Stopped')); }, t = setTimeout(() => { signal?.removeEventListener('abort', stop); ok(); }, ms); if (signal?.aborted) return stop(); signal?.addEventListener('abort', stop, { once: true }); });
 // The free tier only takes a few questions a minute, so at most two are out at the same time and the rest stand in line.
 let out = 0; const queue = [], turn = async () => { if (out >= 2) await new Promise((ok) => queue.push(ok)); else out++; }, next = () => { const q = queue.shift(); if (q) q(); else out--; };
+// A model that is used up for today or overloaded is left alone for a while, and the next free one takes over. Never one that costs money.
+const FREE = ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-flash-latest'], away = new Map(), here = (id) => !(away.get(id) > Date.now());
+const pickModel = () => { const mine = model(); return here(mine) ? mine : models().find((m) => FREE.includes(m.id) && here(m.id))?.id || mine; };
+const QUIET = 100000; // a connection with nothing on it for this long is dead
+/** Asks once. Gives back the text and why it ended. */
+async function askOnce(id, level, prompt, { signal, onText, onState, images = [], webSearch }) {
+  const mine = new AbortController(), stop = () => mine.abort(); let timer, quiet = false, text = ''; const heard = () => { clearTimeout(timer); timer = setTimeout(() => { quiet = true; stop(); }, QUIET); };
+  if (signal?.aborted) throw fail('cancelled', 'Stopped'); signal?.addEventListener('abort', stop, { once: true }); heard();
+  // The thoughts are asked for only because they keep the connection busy: phones cut one that is silent for a minute.
+  const body = JSON.stringify({ contents: [{ role: 'user', parts: [...images.map(({ type, data }) => ({ inlineData: { mimeType: type, data } })), { text: prompt }] }], generationConfig: { maxOutputTokens: 65536, thinkingConfig: { thinkingLevel: level, includeThoughts: true }, ...(webSearch ? {} : { responseMimeType: 'application/json' }) }, ...(webSearch ? { tools: [{ google_search: {} }] } : {}) });
+  try {
+    const r = await google(`models/${id}:streamGenerateContent?alt=sse`, read(KEY), { method: 'POST', body, signal: mine.signal }); if (!r.ok) throw await googleTrouble(r); heard();
+    let rest = '', why = '', blocked = false; const line = (l) => { if (!l.startsWith('data:')) return; let d; try { d = JSON.parse(l.slice(5)); } catch { return; } if (d.error) throw fail('upstream_error', d.error.message); if (d.promptFeedback?.blockReason) blocked = true; const c = d.candidates?.[0]; why = c?.finishReason || why; for (const p of c?.content?.parts || []) if (p.thought) onState?.('thinking'); else if (p.text) { text += p.text; onText?.({ text }); } };
+    const bytes = r.body.getReader(), dec = new TextDecoder(); for (;;) { const { done, value } = await bytes.read(); heard(); rest += done ? dec.decode() : dec.decode(value, { stream: true }); const all = rest.split(/\r?\n/); rest = done ? '' : all.pop(); all.forEach(line); if (done) break; }
+    if (blocked || /SAFETY|PROHIBITED|BLOCKLIST|RECITATION|SPII/.test(why)) throw fail('refused', 'Refused'); if (!why) throw fail('upstream_error', 'The answer broke off.'); return { text, why };
+  } catch (e) {
+    if (signal?.aborted) throw fail('cancelled', 'Stopped', text); if (quiet) throw fail('upstream_error', 'Google went quiet.', text);
+    if (typeof e?.code === 'string') throw Object.assign(e, text ? { text } : {}); throw fail('upstream_error', e?.message, text);
+  } finally { clearTimeout(timer); signal?.removeEventListener('abort', stop); }
+}
 async function askGemini(prompt, o) {
-  const { signal, onText, images = [], webSearch } = o;
-  const body = JSON.stringify({ contents: [{ role: 'user', parts: [...images.map(({ type, data }) => ({ inlineData: { mimeType: type, data } })), { text: prompt }] }], generationConfig: { maxOutputTokens: 64000, thinkingConfig: { thinkingLevel: effort(o) }, ...(webSearch ? {} : { responseMimeType: 'application/json' }) }, ...(webSearch ? { tools: [{ google_search: {} }] } : {}) });
-  await turn(); let text = ''; try {
-    for (let go = 0; ; go++) {
-      if (signal?.aborted) throw fail('cancelled', 'Stopped'); const r = await google(`models/${model()}:streamGenerateContent?alt=sse`, read(KEY), { method: 'POST', body, signal });
-      if (!r.ok) { const e = await googleTrouble(r); if (e.wait && e.wait < 90000 && go < 4) { await nap(e.wait, signal); continue; } throw e; }
-      let rest = '', why = '', blocked = false; const line = (l) => { if (!l.startsWith('data:')) return; let d; try { d = JSON.parse(l.slice(5)); } catch { return; } if (d.error) throw fail('upstream_error', d.error.message); if (d.promptFeedback?.blockReason) blocked = true; const c = d.candidates?.[0]; why = c?.finishReason || why; for (const p of c?.content?.parts || []) if (p.text && !p.thought) { text += p.text; onText?.({ text }); } };
-      const bytes = r.body.getReader(), dec = new TextDecoder(); for (;;) { const { done, value } = await bytes.read(); rest += done ? dec.decode() : dec.decode(value, { stream: true }); const all = rest.split(/\r?\n/); rest = done ? '' : all.pop(); all.forEach(line); if (done) break; }
-      if (blocked || /SAFETY|PROHIBITED|BLOCKLIST|RECITATION|SPII/.test(why)) throw fail('refused', 'Refused'); if (!why) throw fail('upstream_error', 'The answer broke off.'); return text;
+  await turn(); let less = 0, waits = 0; try {
+    for (;;) {
+      const id = pickModel(); let e, got;
+      try { got = await askOnce(id, effort(o, less), prompt, o); } catch (x) { e = x; }
+      if (got && (got.text.trim() && (got.why !== 'MAX_TOKENS' || o.partial) || less > 1)) return got.text;
+      if (e) {
+        if (e.wait === undefined && e.code !== 'upstream_error') throw e; // stopped, refused, a bad key: asking again changes nothing
+        if (e.code === 'rate_limited') { // a short wait is worth it once, and after that another free model is quicker
+          if (e.wait && e.wait < 90000 && waits++ < 1) { o.onState?.('waiting for Google'); await nap(e.wait, o.signal); continue; }
+          away.set(id, Date.now() + (e.wait ? 5 : 60) * 6e4); if (pickModel() === id) throw e; waits = 0; continue;
+        }
+        if (less > 1 || (e.text && o.partial)) throw e; await nap(e.wait || 1500, o.signal);
+      }
+      less++; o.onText?.({ text: '' }); o.onState?.('trying again');
     }
-  } catch (e) { if (e?.code !== undefined && typeof e.code === 'string') throw Object.assign(e, text ? { text } : {}); throw e?.name === 'AbortError' ? fail('cancelled', 'Stopped') : fail('upstream_error', e?.message, text); } finally { next(); }
+  } finally { next(); }
 }
 
 /** Says why a new key wasn't taken. */
