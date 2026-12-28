@@ -22,6 +22,6 @@ export async function restore(file) {
   let d; try { d = JSON.parse(await file.text()); } catch { d = null; } if (d?.app !== 'shorts-studio' || !Array.isArray(d.episodes)) throw new Error('That isn\'t a backup from this studio. Pick the file that ends in .json.');
   const files = async (l) => Promise.all((Array.isArray(l) ? l : []).map(async ({ data, ...f }) => (String(data || '').startsWith('data:') ? { ...f, blob: await toBlob(data) } : f)));
   const avatars = []; for (const r of Array.isArray(d.avatars) ? d.avatars : []) if (r?.id && r.files?.length) avatars.push({ ...r, files: await files(r.files), art: await files(r.art) });
-  return { episodes: d.episodes.filter((e) => e?.id && e.shots?.length && e.cast && ['town', 'manual'].includes(e.show)), avatars };
+  return { episodes: d.episodes.filter((e) => e?.id && e.shots?.length && e.cast && ['town', 'manual'].includes(e.show)).map((e) => ({ ...e, sources: (Array.isArray(e.sources) ? e.sources : []).filter((s) => /^https?:\/\//i.test(s?.url)) })), avatars };
 }
 export { AV };
