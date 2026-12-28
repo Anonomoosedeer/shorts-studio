@@ -119,7 +119,7 @@ export async function readModel(files) {
     return { chunks, warnings };
   }
   const manager = new THREE.LoadingManager(), urls = [];
-  manager.setURLModifier(u => { const k = decodeURIComponent(base(u)); if (!map.has(k) || /^(data|blob):/.test(u)) return u; const b = URL.createObjectURL(new Blob([map.get(k)])); urls.push(b); return b; });
+  manager.setURLModifier(u => { const k = decodeURIComponent(base(u)); if (/^(data|blob):/.test(u)) return u; if (!map.has(k)) return 'data:,'; /* a model may only use the files that came with it, never an address */ const b = URL.createObjectURL(new Blob([map.get(k)])); urls.push(b); return b; });
   const { GLTFLoader } = await import('./lib/GLTFLoader.js');
   const bytes = map.get(glb), unreadable = 'That GLB could not be read. Export it from Studio again.', gltf = await new Promise((ok, no) => { try { new GLTFLoader(manager).parse(ext(glb) === 'glb' ? bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) : text(glb), '', ok, () => no(new Error(unreadable))); } catch { no(new Error(unreadable)); } });
   gltf.scene.updateMatrixWorld(true); const chunks = []; let off = 0;
