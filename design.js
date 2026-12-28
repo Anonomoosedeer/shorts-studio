@@ -46,7 +46,8 @@ export const PIECES = {
 Object.assign(PIECES, MORE);
 const SURF = ['plain', 'gloss', 'metal', 'wood', 'deck', 'plank', 'brick', 'stone', 'cobble', 'pave', 'tile', 'check', 'plaster', 'paper', 'siding', 'shingle', 'cloth', 'rug', 'glass', 'glow', 'sand', 'dirt', 'snow', 'bark', 'soft', 'asphalt', 'grass', 'water'];
 const GROUND = ['grass', 'sand', 'snow', 'dirt', 'asphalt', 'pave', 'cobble', 'deck', 'stone', 'moon'], FLOOR = ['plank', 'check', 'tile', 'stone', 'cobble', 'rug', 'pave', 'dirt', 'deck', 'plain'], WALL = ['paper', 'plaster', 'brick', 'siding', 'tile', 'stone', 'wood', 'plain'], BACK = ['hills', 'pines', 'snow', 'city', 'mountains', 'sea', 'none'], SHAPES = ['box', 'ball', 'cylinder', 'cone', 'ring', 'wedge'];
-export const VOCAB = { pieces: () => Object.entries(PIECES).map(([k, v]) => `${k} (${v[0]})`).join(', ') + '. Also any of the props by name: ' + Object.keys(PROPS).filter((k) => !PIECES[k]).join(', '), SURF, GROUND, FLOOR, WALL, BACK, SHAPES };
+const SPORT = /^(soccer|basketball|football|center circle|corner flag)/; // named last: what a list opens with is what gets built
+export const VOCAB = { pieces: () => [...Object.entries(PIECES)].sort(([a], [b]) => SPORT.test(a) - SPORT.test(b)).map(([k, v]) => `${k} (${v[0]})`).join(', ') + '. Also any of the props by name: ' + Object.keys(PROPS).filter((k) => !PIECES[k]).join(', '), SURF, GROUND, FLOOR, WALL, BACK, SHAPES };
 
 // ---------- checking a design before it is kept ----------
 const hx = (v) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : undefined), nu = (v, a, b, d) => (Number.isFinite(+v) && v !== null && v !== '' ? Math.max(a, Math.min(b, +v)) : d), of = (v, a, d) => (a.includes(v) ? v : d), li = (v) => (Array.isArray(v) ? v : []), tidy = (o) => { for (const k in o) if (o[k] === undefined) delete o[k]; return o; };
