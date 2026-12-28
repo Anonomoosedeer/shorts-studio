@@ -1,6 +1,6 @@
 # Shorts studio
 
-Make 3D shorts on your own phone, tablet or computer. It runs in the browser and needs no account. Nothing you write leaves your device unless you post it or turn on the writer.
+Make 3D shorts on your own phone, tablet or computer. It runs in the browser and needs no account. Nothing you write leaves your device unless you post it or turn on the writer. A TikTok link you paste as a reference loads TikTok's player.
 
 ## Put it online
 
@@ -13,6 +13,7 @@ Press *New video*, open *Turn on the writer* and paste a free Google Gemini key 
 - One video takes a dozen questions or more. The free plan gives about 20 a day for each of the better models and about 500 for each Lite model (December 2026; yours are shown in Google AI Studio). When one is used up, the writer goes on with another free model. When all are, it says so and carries on by itself when Google gives new ones.
 - Searching the web, for fresh ideas and for facts about new old gear, only works with a key that has billing on.
 - On the free plan Google may use what you write to improve its products.
+- *Use a TikTok as reference* plays a full TikTok link. To have the writer pick up its look, story and effects, add the saved video or a screen recording (up to 70 MB). It is sent to Google and only the notes are kept. This takes one question.
 - The key is remembered in that browser and only goes to Google. Let your device save it as a password too: it can then fill it in again if the browser clears the page, or in the Home Screen app. Private tabs forget it. Never put a key in this repository.
 
 ## Good to know
