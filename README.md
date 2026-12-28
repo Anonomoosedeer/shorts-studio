@@ -10,7 +10,7 @@ In this repository on GitHub: **Settings → Pages → Deploy from a branch → 
 
 Press *New video*, open *Turn on the writer* and paste a free Google Gemini key from [aistudio.google.com/apikey](https://aistudio.google.com/apikey), once per device. After that the studio writes whole stories by itself, changes them when you ask, and watches every video back.
 
-- The free plan has limits per minute and per day. When they are used up, the writer waits and carries on by itself.
+- The free plan has limits per minute and per day. When they are used up, the writer goes on with another free model, or waits and carries on by itself.
 - Searching the web, for fresh ideas and for facts about new old gear, only works with a key that has billing on.
 - On the free plan Google may use what you write to improve its products.
 - The key stays in that browser and only goes to Google. Never put a key in this repository.
@@ -18,7 +18,7 @@ Press *New video*, open *Turn on the writer* and paste a free Google Gemini key 
 ## Good to know
 
 - Stories and avatars are kept on the device. *Move everything to another device* on the first page saves them in one file. Narrations you added yourself are not in that file: add them again there.
-- The first video downloads the voices (74 MB for the storyteller, 92 MB for the older ones, 24 MB for the light ones). After that it works offline.
+- The first video downloads the voices (74 MB). After that it works offline.
 - Every video is checked before you get it: the frames, the sound, and whether people and things can be seen and are really held. With the writer on, every shot is also looked at closely by somebody who isn't told the plan, then the video is scored on 11 points, repaired and looked at again. That takes several questions to the writer for each video.
 - Every video ends on a 3-second card asking people to like, subscribe and comment, and the storyteller says it out loud.
 - Making MP4 files needs Safari 16.4 or newer, Chrome or Edge.

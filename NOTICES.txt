@@ -1,10 +1,7 @@
 What this studio is built with
 three.js 0.170 (MIT) - 3D drawing
-ONNX Runtime Web 1.31 (MIT) - runs the voice models in the browser
 Phonon 31M and its voices by Gradium (Apache-2.0), built on Pocket TTS and the Mimi codec by Kyutai - storyteller voices
 phonon-tts 0.10.2 by Gradium (MIT or Apache-2.0) - runs the storyteller voices in the browser; its parts' own notices are in lib/phonon-licenses.md
-Kokoro 82M, 8-bit, by hexgrad, onnx-community conversion (Apache-2.0) - older voices
-Kitten TTS Nano 0.8 by KittenML (Apache-2.0) - light voices
 phonemizer.js 1.2.1 (Apache-2.0), which contains eSpeak NG (GPL-3.0) - turns words into sounds
 Mediabunny and its AAC encoder 1.66 (MPL-2.0) - writes the MP4
 Lilita One, Saira Stencil One, Barlow Condensed (SIL Open Font License)
