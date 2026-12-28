@@ -8,10 +8,10 @@ export function readLink(text) {
 }
 export const player = (id) => `https://www.tiktok.com/player/v1/${id}?rel=0&description=1&music_info=1`;
 /** The saved file as something Google takes. It allows 100 MB in one question, and sending adds a third. */
-export function asVideo(f) {
+export function asVideo(f, max = 70e6) {
   const kind = f.type || (/\.mov$/i.test(f.name) ? 'video/quicktime' : /\.(mp4|m4v)$/i.test(f.name) ? 'video/mp4' : /\.webm$/i.test(f.name) ? 'video/webm' : '');
   if (!kind.startsWith('video/')) throw new Error('That isn\'t a video. Pick the TikTok you saved.');
-  if (f.size > 70e6) throw new Error('That video is too big. It can be up to 70 MB, so save a shorter piece of it.');
+  if (f.size > max) throw new Error(`That video is too big. This device can send up to ${max / 1e6} MB, so save a shorter piece of it.`);
   return f.slice(0, f.size, { 'video/quicktime': 'video/mov', 'video/x-m4v': 'video/mp4' }[kind] || kind);
 }
 const PARTS = { look: 'THE LOOK', story: 'HOW IT TELLS ITS STORY', effects: 'THE EFFECTS' }, text = (v) => (Array.isArray(v) ? v.join(' ') : typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, 1200);
