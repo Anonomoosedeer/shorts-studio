@@ -346,6 +346,7 @@ $('likefile').onchange = () => {
 for (const k of ['look', 'story', 'effects']) $('like-' + k).oninput = (v) => { like[k] = v.target.value; mem.set('like', like); };
 $('likeoff').onclick = () => { like = null; mem.set('like', null); $('likelink').value = ''; playLike(null); showLike(); likeSay('Removed.'); };
 showLike();
+$('newlike').hidden = !SOLO; $('newlike').onclick = () => { fold(true); document.querySelector('[data-show=town]').click(); $('like').open = true; $('like').scrollIntoView({ block: 'start' }); $('likelink').focus({ preventScroll: true }); };
 // What every reference leaves behind. It stays when the reference is removed.
 function showLearned() { $('learned').hidden = !SOLO || show !== 'town' || !Object.values(learned).some((l) => l.length); $('wishes').hidden = !learned.missing.length; for (const k in learned) $('learn-' + k).value = learned[k].join('\n'); }
 for (const k in learned) $('learn-' + k).onchange = (v) => { keepLearned({ ...learned, [k]: null }, { ...learned, [k]: v.target.value.split('\n') }); showLearned(); };
