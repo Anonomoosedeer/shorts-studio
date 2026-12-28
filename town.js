@@ -15,7 +15,7 @@ import { PROPS, textPlane } from './props.js';
 import { creature, ZOO, CREATURES } from './creatures.js';
 import { createPowers, POWERS, POWER_NAMES, timing } from './powers.js';
 import { buildThing } from './things.js';
-import { clamp, lerp, ease, seeded, shotAt, mouth, lips, captionChunks, drawCaption, drawTitle } from './timeline.js';
+import { clamp, lerp, ease, seeded, shotAt, mouth, lips, captionChunks, drawCaption, drawTitle, drawOutro } from './timeline.js';
 import { createJuice } from './juice.js';
 import { plan, whips } from './edit.js';
 import { FIGHT_NAMES, fightNow, stagedEp } from './fight-list.js';
@@ -395,12 +395,14 @@ export async function createTown() {
     size(w, h, fine) { if (W !== w || HH !== h) { W = w; HH = h; R.setPixelRatio(1); R.setSize(w, h, false); cam.aspect = w / h; } gfx?.size(w, h, level > 1 ? 4 : 2); const m = fine || level > 1 ? 2048 : 1024; if (sun.shadow.mapSize.x !== m) { sun.shadow.mapSize.set(m, m); sun.shadow.map?.dispose(); sun.shadow.map = null; } },
     frame(g, ep, tl, t) { // g draws at 1080 x 1920 units
       if (lost) throw Object.assign(new Error('The picture engine stopped. Try again.'), { lost: true });
+      const card = t - tl.outro; if (card > 0) t = tl.outro; // the last picture holds under the end card
       ep = stagedEp(ep); const opening = t < COVER, words = !ep.clean; if (opening) { place(ep.shots[0].place, ep); ({ ep, tl, t } = coverAt(ep, tl, t)); } // every video opens on its thumbnail
       if (memo !== tl) { memo = tl; chunks = captionChunks(tl, 11); cuts = plan(ep, tl); jumps = whips(ep, tl); roles = casting(ep); things.forEach((o) => dispose(o)); things = new Map(); }
       if (!opening) scout(ep, tl, t); const { u, shot, spots, smear } = draw(ep, tl, t); g.drawImage(cv, 0, 0, 1080, 1920);
       if (smear) for (let i = 1; i < 12; i++) { g.globalAlpha = 1 / (i + 1); g.drawImage(cv, smear * i * 20, 0, 1080, 1920); } g.globalAlpha = 1; // a whip pan is a blur, not a jump
       if (!gfx) { const vg = g.createRadialGradient(540, 900, 700, 540, 960, 1250); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(5,3,18,.26)'); g.fillStyle = vg; g.fillRect(0, 0, 1080, 1920); }
       if (shot.effect === 'flash' && u < 0.35) { g.fillStyle = `rgba(255,255,255,${1 - u / 0.35})`; g.fillRect(0, 0, 1080, 1920); }
+      if (card > 0) return drawOutro(g, card, 'Lilita', tl.asks);
       if (!words) return; // no words on the picture at all
       const hold = Math.min(HOLD, tl.shots[0].dur + (tl.shots[1]?.dur || 0)); if (t < hold || opening) drawTitle(g, ep.bigTitle || [], { font: 'Lilita', main: '#fff', accent: hex(ep.accent, '#ff5a4a'), tilt: -0.035 });
       if (t >= hold && !opening) for (const [txt, x, y, c] of spots) { g.save(); g.font = '66px Lilita'; // names wait until the title has gone

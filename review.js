@@ -55,7 +55,7 @@ export function slips(ep) {
 export const cutsOf = (engine, ep, tl) => engine.cuts?.(ep, tl) || tl.shots.map((s) => s.start);
 /** Which moments to look at: every camera picture, twice when there is room, and whatever looked odd. */
 export function moments(tl, cuts, room, odd = []) {
-  const C = [...cuts, tl.total], all = cuts.map((t, i) => ({ a: t, b: C[i + 1] })).filter((c) => c.b - c.a > 0.08), shot = (t) => tl.shots.findLastIndex((s) => t >= s.start - 1e-6), first = new Set();
+  const C = [...cuts, tl.outro], all = cuts.map((t, i) => ({ a: t, b: C[i + 1] })).filter((c) => c.b - c.a > 0.08), shot = (t) => tl.shots.findLastIndex((s) => t >= s.start - 1e-6), first = new Set();
   const want = all.map((c) => { const s = shot(c.a), lead = !first.has(s); first.add(s); return { t: Math.max(COVER + 0.05, c.a + (c.b - c.a) * 0.5), rank: (lead ? 100 : 50) + c.b - c.a }; }); for (const c of all) if (c.b - c.a > 0.9) want.push({ t: Math.max(COVER + 0.05, c.a + (c.b - c.a) * 0.88), rank: 20 + c.b - c.a }); for (const f of odd) want.push({ t: f.t, rank: 200 });
   return want.sort((a, b) => b.rank - a.rank).slice(0, room).map((w) => w.t).sort((a, b) => a - b).map((t) => ({ t, shot: Math.max(0, shot(t)) }));
 }
