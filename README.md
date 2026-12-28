@@ -18,7 +18,7 @@ Press *New video*, open *Turn on the writer* and paste a free Google Gemini key 
 ## Good to know
 
 - Stories and avatars are kept on the device. *Move everything to another device* on the first page saves them in one file. Narrations you added yourself are not in that file: add them again there.
-- The first video downloads the voices (74 MB for the storyteller, 92 MB for the older ones, 24 MB for the light ones). After that it works offline.
+- The first video downloads the voices (74 MB). After that it works offline.
 - Every video is checked before you get it: each frame and the whole sound. With the writer on, it also scores the video on 11 points and repairs it.
 - Every video ends on a 3-second card asking people to like, subscribe and comment, and the storyteller says it out loud.
 - Making MP4 files needs Safari 16.4 or newer, Chrome or Edge.
