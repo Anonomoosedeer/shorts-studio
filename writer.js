@@ -11,7 +11,7 @@ import { POWERS, POWER_NAMES } from './power-list.js';
 import { FIGHTS, FIGHT_NAMES, FIGHT_HELP, isFight } from './fight-list.js';
 import { cleanThing, THING_SHAPES, THING_FEEL } from './things.js';
 import { STARTERS } from './starters.js';
-import { LAVA, HIDE } from './gold.js';
+import { HIDE } from './gold.js';
 const SFX = Object.keys(SOUNDS), VO = Object.keys(VOICES), list = (a) => a.join(', ');
 const str = (v, n, d = '') => (typeof v === 'string' || typeof v === 'number' ? String(v).replace(/\s+/g, ' ').trim().slice(0, n) : d);
 const one = (v, a, d) => { const s = String(v ?? '').toLowerCase().trim(); return a.includes(s) ? s : a.find((x) => s && (s.includes(x) || x.includes(s))) || d; };
@@ -132,6 +132,8 @@ const FINISH = `BEFORE YOU ANSWER, read it out loud in your head at full speed a
 - Did your throat or your stomach do anything at beat 9? If not, the choice cost too little.`;
 const FRESH = `WHAT EVERYBODY ELSE'S AI WRITES. In December 2026 we searched YouTube for rules like these and found page after page of the same Short: paying with memories, a day nobody remembers, photos that show tomorrow, one person too many in the count, knocks from under the floor, secrets that turn into rocks, letters from the future, a bell when you lie, being forgotten makes you disappear, numbers over people's heads, a door you must never open, swapping, freezing, shrinking or floating when you say or do something. If your idea is about time, memory, names, shadows, reflections, dreams, lies, secrets, numbers or doors, you are on that pile. Leave it, unless the PERSON and the TURN are something nobody has done. But a simple story that makes sense on an old rule always beats a confusing one on a new rule.
 What is still fresh is small, homely and exact: a job, a chore, a kitchen thing, a bad habit, a neighbour, an animal with an opinion, something a real family argues about. "My dad stops his sentence in the same place every night" beats "in this town, time stops at midnight".`;
+/** The series is about everything. Examples in these prompts, and places the studio happens to have, must not pull it to one subject. */
+const ANYTHING = `ABOUT ANYTHING. The series has no favourite subject. Home, food, jobs, school, animals, weather, travel, machines, music, money, the sea, space, history, hospitals, holidays, monsters: all of it is open, and the stories should be spread over it. Examples in these instructions show how to think. They are never a hint what to write about. Sport, matches, contests and champions come up only when the creator asks for them. When the creator does name a subject, the story is truly about that subject.`;
 const TWISTS = `THE TWIST is one of these, and it only uses what was already planted:
 - The love nobody saw: somebody who looked cold, silly or weak has been paying the price for the narrator all along.
 - The wording gap: the rule counts one thing, so somebody does the other thing.
@@ -141,10 +143,10 @@ const TWISTS = `THE TWIST is one of these, and it only uses what was already pla
 - The cheat shown up: the one who was winning bent the rule, and a plain act beats him.
 - The hand-over: the narrator ends up holding the thing that runs the town.`;
 const say = (id) => { const e = STARTERS.find((s) => s.id === id); return e ? e.shots.flatMap((s) => s.lines || []).map((l) => l.who + ': ' + l.text).join('\n') : ''; }, told = (a) => a.map(([w, t]) => w + ': ' + t).join('\n');
-const GOLD = (len) => `TWO FINISHED STORIES THAT ARE TOLD THE RIGHT WAY.${isDeep(len) ? ' Yours is longer, so it has the turn in the middle and the quiet scene as well.' : ''} Hear how every line follows from the one before, how the sentences are whole and joined up, and how something said early on (the piggyback rides, Grandma who never gives up) is what gets you at the end. Copy how they flow. Never reuse their rules, people, objects, jokes or endings.
+const GOLD = (len) => `TWO FINISHED STORIES THAT ARE TOLD THE RIGHT WAY.${isDeep(len) ? ' Yours is longer, so it has the turn in the middle and the quiet scene as well.' : ''} Hear how every line follows from the one before, how the sentences are whole and joined up, and how something said early on (Grandma who never gives up, Rita looking at the empty steps) is what gets you at the end. Copy how they flow. They are examples of HOW to tell it and say nothing about WHAT to tell: never reuse their rules, subjects, people, objects, jokes or endings.
 
 --- one
-${told(LAVA)}
+${say('ready-bus')}
 
 --- two
 ${told(HIDE)}
@@ -193,11 +195,11 @@ const KINDS = `- Somebody always does one odd little thing, and the reason is a 
 - The worst thing anybody can do here is the only thing that will help today.
 - Two people who aren't speaking, and a rule that keeps pushing them together.
 - The most useless person in town turns out to be holding the whole place up.
-- A race or a heist where the plan fails in a new way every ten seconds.
+- A rescue, a delivery or a surprise where the plan fails in a new way every ten seconds.
 - An animal understands the rule better than the mayor does.
 - Everybody has a power, and yours is the useless one. The rule says how people get theirs, and the uselessness is what helps.
 - A monster comes to town, everybody is sure what it wants, and it wants something small and homely.
-- A showdown everybody has waited for. The hero loses the first round, and wins the last one with the exact words of the rule, not with more strength.
+- Two neighbours, two shops or two sisters who have been at it for years. The one who gives in first turns out to have won.
 - Everybody's power follows one strange rule, and a rival who seems impossible to beat has never noticed what it costs.`, TOWN_KINDS = 'Each of the ten uses a different one of these as its engine, so no two feel alike:\n' + KINDS;
 /** What the writer works on by itself: always its own idea, each time on another engine. */
 export const ownIdea = (n) => { const k = KINDS.split('\n').map((x) => x.replace(/^- /, '')); return `your own strongest original rule, one nobody would think of in the first minute. Build it on this: ${k[(n * 5 + 2) % k.length]}`; };
@@ -215,7 +217,9 @@ export function ideasPrompt(show, topic, titles, search) {
   return `You find ideas for ${town ? 'a Shorts and TikTok series of blocky 3D stories. Each one starts "In this town," and gives one odd rule that everybody there treats as normal.' : 'a faceless Shorts and TikTok channel about strange, clever old things, drawn like an old printed manual. Any trade and any time: sailors, miners, doctors, telegraph offices, kitchens, farms, railways, explorers, lighthouses, theatres, prisons, post offices, wartime field kit. Pick the obscure over the famous. Each video takes ONE real object with one odd detail and shows how it works. No guns, gun parts, ammunition or bombs.'}
 
 ${topic ? 'The creator wants something about: ' + topic + '\n' : ''}${titles.length ? 'Already made on this channel, so don\'t repeat them: ' + titles.join('; ') + '\n' : ''}
-${town ? `${HEART(false)}
+${town ? `${ANYTHING}
+
+${HEART(false)}
 
 ${TRUE_RULE(false)}
 
@@ -245,7 +249,7 @@ const TOWN_SHOTS = (more = []) => `"shots": [{
    "effect": one of ${list(WORDS.effect)}, "crowd": 0 to 8 townspeople, "crowdDo": one of the "do" words (they all do it together), "crowdMood": a mood,
    "glow": only for the place "signal" (the inside of a crossing light): ${list(WORDS.glow)}, "badge": {"text": "LIVES", "from": 3, "to": 2} (a big counter at the top, when the rule can be counted), "music": change the music from here on, "cut": false (keep one picture for the whole shot; longer shots are otherwise cut into closer pictures for you),
    "actors": [{"who": cast id, "spot": one of ${list(WORDS.spot)}, "face": one of ${list(WORDS.face)}, "do": one of ${list(WORDS.do)}, "mood": one of ${list(WORDS.mood)}, "then": {"do": ..., "mood": ..., "poof": true, "spot": a new spot, "size": 0.3 to 2} (a change when the last line starts, or at "at": 0.1 to 0.9 of the shot. "poof" hides it in a cartoon cloud, "spot" makes them reappear somewhere else, "size" makes them grow or shrink with a bounce. Leave out what doesn't change), "tag": "NAME" (a label over the head, first time we meet them), "on": cast id (carried in that person's arms, with "do": "sit"; add "back": true for a piggyback ride), "size": 0.12 to 2.6, only for somebody the story has made smaller or bigger than they were (put it in every shot they are in while it lasts; "then" changes it from there)}],
-   "props": [{"thing": one of ${list(WORDS.thing)} ("ball" is a striped beach ball: a game needs its own ball), or an animal: ${list(WORDS.animal)}, "at": one of ${list(WORDS.at)}, or "by": cast id to put it in their hands (add "how": "head" to put it on their head), "size": one of ${list(WORDS.size)}, "act": one of ${list(WORDS.act)}, "color": "#hex", "text": "words on a sign, poster, book, box, paper, counter or tombstone", "hat": "#hex", "do": a do word, "mood": a mood (these three only for an animal or a monster)}],
+   "props": [{"thing": one of ${list(WORDS.thing)} ("ball" is a striped beach ball), or an animal: ${list(WORDS.animal)}, "at": one of ${list(WORDS.at)}, or "by": cast id to put it in their hands (add "how": "head" to put it on their head), "size": one of ${list(WORDS.size)}, "act": one of ${list(WORDS.act)}, "color": "#hex", "text": "words on a sign, poster, book, box, paper, counter or tombstone", "hat": "#hex", "do": a do word, "mood": a mood (these three only for an animal or a monster)}],
    "powers": leave out, or [{"power": one of the powers, "by": cast id (or a creature in "props"), "to": cast id, a "thing" in this shot, a spot, or "sky" (who or what it is aimed at, or where they race or teleport to), "at": 0 to 0.9 (when it starts, 0.1 if you leave it out), "end": 0.1 to 1 (when it stops; leave out to keep going), "color": "#hex" (leave out for its usual colour)}],
    "fight": leave out, or {"move": one of ${list(FIGHT_NAMES)}, "by": cast id, "to": cast id, "color": "#hex" (the light of "by"), "color2": "#hex" (the light of "to", in "beam clash", "air battle" and "face off")},
    ${LINES}, "sound": one of ${list(SFX)}, "pause": seconds held after the last line (0.2 is normal, up to 1.2 for a joke or a feeling)
@@ -320,7 +324,7 @@ ${PLACE_LIST()}
 FOR EACH LINE ask: where would this really happen, and would a viewer with the sound off believe this place?
 - If one of the studio's places is truly that place, use it. They look great, so don't rebuild one just to have something new.
 - If none of them is, design a new one. A haircut happens at a barber's, not in a grocery store. A treehouse is not a hill with a tree. "Close enough" is not enough when the line names the place or the joke depends on it.
-- Two to four places in a story, each with a colour and light of its own. A brick school yard, a lamplit workshop and a packed arena tell three parts of a story apart in half a second.
+- Two to four places in a story, each with a colour and light of its own. A brick bakery, a lamplit workshop and a foggy harbour tell three parts of a story apart in half a second.
 - If the story has a place it keeps coming back to, or a climax that needs a sight nobody has seen before, a place of its own is worth making.
 - Up to 4 new places in one story. None at all is fine when everything fits.
 - Stay in one place while the same moment goes on, and come back to a place the viewer knows.
@@ -415,6 +419,8 @@ export const spinePrompt = (idea, titles, len, hero, chosen) => `You find the st
 THE IDEA: ${idea}
 ${chosen ? 'The creator chose this story, so all three keep its rule, its problem and its ending. What they add is different: the person, the danger, the choice and the early joke that comes back.\n' : ''}${titles.length ? 'Earlier episodes, so make the turn, the person at the heart of it and the ending different from: ' + titles.join('; ') + '\n' : ''}
 Almost every one-line rule has been used in this genre, so the rule alone is worth nothing. What nobody else has is WHO it happens to, what they'd give up, and the turn. Your first three thoughts are the ones everybody has: throw them away.
+
+${ANYTHING}
 
 ${HEART(isDeep(len))}
 
@@ -523,9 +529,9 @@ MAKE THE SHOTS FOR LINES ${a + 1} TO ${b}, in order. Every one of those lines is
 
 THE PICTURES
 - A new picture every 1 to 2 seconds: change the place, the camera, the person or the action. Follow a wide shot with a face. Put a reaction after every joke.
-- Camera language. Show a new place once, "wide", for about a second, then go close and stay close. Somebody with power (a rival, a principal, a champion) is filmed "low". Somebody small or in trouble is filmed "high". The big feeling is always a "face".
+- Camera language. Show a new place once, "wide", for about a second, then go close and stay close. Somebody with power (a boss, a principal, a queen) is filmed "low". Somebody small or in trouble is filmed "high". The big feeling is always a "face".
 - Put one person nearer the camera now and then ("spot": "left", "depth": 1) with their back to us ("face": "away"), looking at the person who talks. It makes a set feel deep.
-- A public place is never empty. In a school yard, a square, a hallway or an arena use "crowd": 4 to 8, unless being alone is the point.
+- A public place is never empty. In a market, a square, a hallway or a station use "crowd": 4 to 8, unless being alone is the point.
 - SHOW the rule. If the whole town does something, use "crowd" with "crowdDo".
 - Every shot has one clear action or one change of face, not three. Big moods read best: scream, nervous, laughing, smug, shocked.
 - "whip" and "punch" moves are for surprises, "low" makes people look big, "high" makes someone look alone, "face" is for the moment that matters.
