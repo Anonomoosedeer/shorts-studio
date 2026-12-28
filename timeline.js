@@ -1,0 +1,71 @@
+// Works out when every shot, line and word happens. Both shows use it.
+export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+export const lerp = (a, b, p) => a + (b - a) * p;
+export const ease = (a, b, t) => { const p = clamp((t - a) / (b - a || 1e-6)); return p * p * (3 - 2 * p); };
+export const seeded = (s) => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); let x = (h >>> 0) % 2147483646 + 1; return () => (x = (x * 16807) % 2147483647) / 2147483647; };
+
+const HUSH = /…|\b(alone|quiet|quietly|whispered|dark|gone|died|empty|nobody|never came|goodbye|tears|cried|slowly|silent|secret)\b/i;
+/** How a line is said, read from its own words: a shout is quick and high, a short flat line lands slowly, a hushed one drops. No two lines get quite the same pace. */
+export function feel(text) {
+  const s = String(text || '').trim(), n = s.split(/\s+/).length, r = seeded(s), end = s.replace(/["”']+$/, '').slice(-1), f = end === '!' ? [1.06, 1.045, 1.15] : end === '?' ? [0.97, 1.03, 1] : HUSH.test(s) ? [0.93, 0.975, 0.88] : n < 6 ? [0.91, 0.99, 1.05] : n > 17 ? [1.04, 1, 1] : [1, 1, 1];
+  return { speed: f[0] * (0.98 + r() * 0.04), pitch: f[1] * (0.99 + r() * 0.02), gain: f[2] };
+}
+
+// The key a voice take is stored under. If the words or the voice change, the take is made again.
+export const takeKey = (line, cast, model) => ['d2', model, cast?.voice, cast?.speed, cast?.pitch, line.whisper ? 'w' : '', line.text].join('|');
+
+function guess(text, k = 0.68) { // word times before there is a voice
+  const w = text.split(/\s+/).filter(Boolean); let t = 0; const out = [];
+  for (const x of w) { const d = 0.13 + x.length * 0.045; out.push([x, t, t + d]); t += d + (/[.!?…]$/.test(x) ? 0.28 : /[,;:]$/.test(x) ? 0.14 : 0.03); }
+  out.forEach((w) => { w[1] *= k; w[2] *= k; }); return { dur: out.length ? out[out.length - 1][2] + 0.05 : 0.4, words: out, env: null };
+}
+export function envelope(pcm, rate) { const h = Math.round(rate / 30), out = []; let mx = 0.001; for (let i = 0; i < pcm.length; i += h) { let s = 0; const e = Math.min(pcm.length, i + h); for (let k = i; k < e; k++) s += pcm[k] * pcm[k]; const v = Math.sqrt(s / (e - i)); mx = Math.max(mx, v); out.push(v); } return out.map((v) => v / mx); }
+
+export function buildTimeline(ep, takes) {
+  const shots = [], lines = []; let t = 0;
+  ep.shots.forEach((sh, si) => {
+    const start = t; let at = t + (si === 0 ? 0.04 : ep.show === 'town' ? 0.05 : 0.14); const own = [];
+    (sh.lines || []).forEach((ln, li) => {
+      if (!ln.text) return;
+      const cast = ep.cast.find((c) => c.id === ln.who) || ep.cast[0], take = takes?.get(takeKey(ln, cast, ep.model)) || guess(ln.text, cast?.voice === 'town narrator' ? 0.605 / (cast.speed || 1) : undefined); // the narrator talks faster than the rest (measured)
+      if (li) at += clamp(ln.gap ?? (ep.show === 'town' ? 0.1 : 0.2), 0, 2.5);
+      const L = { shot: si, line: li, who: ln.who, whisper: !!ln.whisper, gain: feel(ln.text).gain, start: at, dur: take.dur, env: take.env, pcm: take.pcm, rate: take.rate, words: take.words.map(([w, a, b]) => [w, at + a, at + b]) };
+      lines.push(L); own.push(L); at += take.dur;
+    });
+    const rest = ep.show !== 'town' ? 0.16 : si === ep.shots.length - 1 ? 0.5 : ep.shots[si + 1].music === 'none' ? 0.3 : 0.05; // a held breath before the quiet moment, and an ending that gets to land
+    const end = own.length ? at + clamp(sh.pause ?? rest, 0, 3) : start + clamp(sh.seconds ?? 1.4, 0.6, 5);
+    shots.push({ start, dur: Math.max(0.7, end - start), lines: own }); t = start + Math.max(0.7, end - start);
+  });
+  return { total: t + 0.12, shots, lines };
+}
+export const shotAt = (tl, t) => { let i = tl.shots.length - 1; while (i > 0 && t < tl.shots[i].start) i--; return i; };
+export function mouth(tl, who, t) { for (const l of tl.lines) if (l.who === who && t >= l.start - 0.02 && t < l.start + l.dur) return l.env ? clamp((l.env[Math.floor((t - l.start) * 30)] || 0) * 1.5) : 0.35 + 0.35 * Math.abs(Math.sin(t * 17)); return 0; }
+
+const LIPS = [[/^(oo|ou|ow|oa|o|u|w|q)/, 'o'], [/^(m|b|p)/, 'm'], [/^(f|v|ph)/, 'f'], [/^(ee|ea|ie|ei|i|e|y|s|z|c|x|t|d|n|l|k|g|r|h|j)/, 'e'], [/^a/, 'a']];
+/** The shape the lips make right now, read from the letters of the word being said: a, e, o, m (closed), f (teeth on lip). */
+export function lips(tl, who, t) {
+  for (const l of tl.lines) if (l.who === who && t >= l.start - 0.02 && t < l.start + l.dur) for (const [w, a, b] of l.words) if (t >= a && t < b) { const s = w.toLowerCase().replace(/[^a-z]/g, ''); if (!s) return 'e'; const at = Math.min(s.length - 1, Math.floor(clamp((t - a) / Math.max(0.05, b - a)) * s.length)), hit = LIPS.find(([r]) => r.test(s.slice(at))); return hit ? hit[1] : 'e'; } return 'e';
+}
+
+// Captions: two or three words at a time, with the spoken word lit up.
+export function captionChunks(tl, max = 18) {
+  const out = [];
+  for (const l of tl.lines) { let cur = []; const push = () => { if (cur.length) out.push({ who: l.who, whisper: l.whisper, words: cur }); cur = []; };
+    for (const w of l.words) { if (cur.length && cur.map((x) => x[0]).join(' ').length + w[0].length + 1 > max) push(); cur.push(w); if (/[.,?!…:;]["”]?$/.test(w[0]) || cur.map((x) => x[0]).join(' ').length > max * 0.66) push(); } push(); }
+  out.forEach((c, i) => { c.a = c.words[0][1] - 0.04; const e = c.words[c.words.length - 1][2] + 0.28, n = out[i + 1]; c.b = n ? Math.min(e, n.words[0][1] - 0.04) : e; });
+  return out;
+}
+export function outlined(g, txt, x, y, size, fill, font, stroke = '#17131f', st = 0.24) { g.font = `${size}px ${font}`; g.lineJoin = 'round'; g.strokeStyle = stroke; g.lineWidth = size * st; g.strokeText(txt, x, y); g.fillStyle = fill; g.fillText(txt, x, y); }
+export function drawCaption(g, chunks, t, o) {
+  const c = chunks.find((q) => t >= q.a && t < q.b); if (!c) return;
+  const txt = c.words.map((w) => (c.whisper ? w[0] : o.upper ? w[0].toUpperCase().replace(/[.,;:]$/, '') : w[0].replace(/[.,;:]$/, '')));
+  let size = o.size; const f = o.font; g.font = `${size}px ${f}`; const width = () => txt.reduce((s, w) => s + g.measureText(w).width, 0) + (g.measureText(' ').width + size * 0.06) * (txt.length - 1); let tot = width();
+  if (tot > 850) { size *= 850 / tot; g.font = `${size}px ${f}`; tot = width(); }
+  const pop = 0.9 + 0.1 * clamp((t - c.a) / 0.09); g.save(); g.translate(o.x, o.y); g.scale(pop, pop); if (c.whisper) g.transform(1, 0, -0.16, 1, 0, 0); g.textAlign = 'left'; g.textBaseline = 'middle';
+  let x = -tot / 2; const gp = g.measureText(' ').width + size * 0.06;
+  txt.forEach((w, i) => { const on = t >= c.words[i][1] - 0.02 && t < (c.words[i + 1]?.[1] ?? c.b); outlined(g, w, x, 0, size, c.whisper ? '#9ff0ff' : on ? o.on : '#fff', f, o.stroke); x += g.measureText(w).width + gp; }); g.restore();
+}
+export function drawTitle(g, lines, o) { // the big words that hold the first seconds
+  const L = lines.filter(Boolean).slice(0, 2); if (!L.length) return; g.save(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.translate(540, 330); if (o.tilt) g.rotate(o.tilt);
+  L.forEach((s, i) => { const txt = o.upper === false ? s : s.toUpperCase(); let z = i ? 150 : 132; g.font = `${z}px ${o.font}`; const w = g.measureText(txt).width; if (w > 900) z *= 900 / w; (o.draw || outlined)(g, txt, 0, i * 136, z, i ? o.accent : o.main, o.font, o.stroke, 0.2); }); g.restore();
+}

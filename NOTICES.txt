@@ -1,0 +1,14 @@
+What this studio is built with
+three.js 0.170 (MIT) - 3D drawing
+ONNX Runtime Web 1.31 (MIT) - runs the voice models in the browser
+Kokoro 82M, 8-bit, by hexgrad, onnx-community conversion (Apache-2.0) - best voices
+Kitten TTS Nano 0.8 by KittenML (Apache-2.0) - light voices
+phonemizer.js 1.2.1 (Apache-2.0), which contains eSpeak NG (GPL-3.0) - turns words into sounds
+Mediabunny and its AAC encoder 1.66 (MPL-2.0) - writes the MP4
+Lilita One, Saira Stencil One, Barlow Condensed (SIL Open Font License)
+three.js GLTFLoader and BufferGeometryUtils 0.170 (MIT) - reads GLB avatars and sets
+fflate 0.8 (MIT) - opens ZIP files
+Ready-made avatars: the classic blocky body is a character file Roblox publishes for creators (create.roblox.com/docs/avatar/resources, github.com/Roblox/creator-docs). The blocky cast's clothes, hair and hats were made for this studio. Roblox did not make or approve this studio.
+Story method: the rule test, the eleven beats and their shares, the seven twist kinds and the pace are adapted from "in-this-town-story" by ViewGum, github.com/viewgum/in-this-town-story-skill (CC BY 4.0, creativecommons.org/licenses/by/4.0). Reworded and changed for this studio. ViewGum did not make or approve it.
+The advice on trusting the viewer and avoiding stock AI phrasing was informed by creative-writing-skills by haowjy, github.com/haowjy/creative-writing-skills (Apache-2.0).
+Nunito (SIL Open Font License)

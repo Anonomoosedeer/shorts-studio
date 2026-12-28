@@ -1,0 +1,10 @@
+newmtl m1
+Kd 0.8745 0.8941 0.9255
+d 1
+newmtl m2
+Kd 1 0.4784 0.1804
+d 1
+newmtl m3
+Kd 1 1 1
+d 1
+map_Kd hair.jpg
