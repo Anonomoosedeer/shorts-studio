@@ -608,32 +608,6 @@ ${gearSay('starter-tally')}
 --- two
 ${gearSay('starter-lead')}
 ---`;
-/** The whole of an old gear video in one go, for pasting into any AI chat. Its answer comes back through "Use my own script". */
-export const gearAllPrompt = (idea, facts, titles) => `Make one 60 to 90 second video about a strange old object, for a faceless Shorts channel that looks like an old two-ink printed manual. A studio turns your JSON straight into the finished video. Work in three steps: write the script, draw the objects, then make one shot for every line.
-
-THE OBJECT: ${idea}
-CHECKED FACTS. Use only these. Anything marked "sure": false has to be said as "one museum says", "the story goes" or left out.
-${JSON.stringify(facts).slice(0, 14000)}
-${titles.length ? 'Earlier episodes, so change the opening and the ending: ' + titles.join('; ') + '\n' : ''}
-STEP 1, THE SCRIPT: 200 to 280 spoken words in 19 to 25 lines, one picture each, all said by "host".
-${GEAR_BEATS}
-
-${MAN_LINES}
-
-${GEAR_GOLD()}
-
-STEP 2, THE DRAWINGS
-- Every object is drawn on its own 1000 by 1000 sheet with its middle at 500, 500, filling most of it. Later shapes cover earlier ones. 3 to 14 shapes a part. Make a part for everything that moves.
-- A shape is one of {"d": "SVG path"}, {"circle": [x, y, r]}, {"ellipse": [x, y, rx, ry]}, {"rect": [x, y, w, h, corner]}, {"line": [x1, y1, x2, y2, ...]}, {"text": "WORD", "x", "y", "size"}, plus "fill": one of ${list(Object.keys(INK))} or "none", "tone": 0 to 0.6 (darker dots), "lw": line width (6 is normal).
-- Draw 6 to 10 objects: the object from the front, a cutaway if that explains the trick, and what it was used on. One of them is a hand, a boot or a door, to show the size. Whole numbers only.
-
-STEP 3, THE SHOTS: one for every line of the script, in order.
-- Something new to look at in every shot. Show the trick WORKING with "moves", not just named. The last shot shows the first object again.
-- The page area for drawings is 1000 wide and 800 high. "x" and "y" in "draw" are where the object's middle goes. A point p on an object's sheet lands at x + (p - 500) * scale. Keep labels off the object, inside 80 to 920 across and 40 to 760 down.
-${SAFE}
-
-Reply with only this JSON, valid from the first character to the last, in one code block:
-${MAN_SHAPE()}`;
 /** Step 2 for old gear: only the words. */
 export const gearStoryPrompt = (idea, facts, titles) => `Write the spoken script for one 60 to 90 second video about a strange old object. Another step draws it, so give only the words.
 
