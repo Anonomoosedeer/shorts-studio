@@ -1,7 +1,7 @@
 import { STARTERS } from './starters.js';
 import { FIGHTS } from './fight-list.js';
 import { STOCK } from './stock.js';
-import { buildTimeline, takeKey, envelope } from './timeline.js';
+import { buildTimeline, takeKey, envelope, outroLine } from './timeline.js';
 import { VOICES, speak, tell, passages, warm, stopVoices, castVoices } from './voices.js';
 import { MUSIC, SOUNDS, SR, mixSound } from './sound.js';
 import { canExport, makeVideo } from './export.js';
@@ -53,7 +53,8 @@ const MB = { real: 74, best: 92, light: 24 }; const takes = new Map(); let model
 // Which version of the story a finished video shows. Changing anything that is seen or heard changes it.
 const sigOf = (e, size = [mem.get('width', 1080), mem.get('fps', 60), mem.get('picture', 'full')]) => { const t = JSON.stringify([e.shots, e.cast, e.places, e.creatures, e.things, e.objects, e.music, e.mute, e.clean, e.bigTitle, e.accent, e.model, ...size, ...(e.cover ? [e.cover] : []), ...(e.dress ? [e.dress] : [])]); let q = 5381; for (let i = 0; i < t.length; i++) q = (Math.imul(q, 33) ^ t.charCodeAt(i)) >>> 0; return q.toString(36) + t.length.toString(36); };
 function fresh() { ep().model = model; tl = buildTimeline(ep(), takes); mixed = null; if (video && videoOf !== cur) dropVideo(true); else if (video && videoSig !== sigOf(ep())) dropVideo(); at = Math.min(at, tl.total); if (playing) pause(); drawNow(); times(); }
-const missing = (e = ep()) => e.shots.flatMap((s) => (s.lines || []).map((l) => [l, e.cast.find((c) => c.id === l.who) || e.cast[0]])).filter(([l, c]) => l.text && !takes.has(takeKey(l, c, model)));
+const spoken = (e) => [...e.shots.flatMap((s) => s.lines || []), outroLine(e)].filter(Boolean); // every line of the story, and the one over the end card
+const missing = (e = ep()) => spoken(e).map((l) => [l, e.cast.find((c) => c.id === l.who) || e.cast[0]]).filter(([l, c]) => l.text && !takes.has(takeKey(l, c, model)));
 const making = new Map(); async function takeOf(l, c) { const k = takeKey(l, c, model); if (!takes.has(k)) { if (!making.has(k)) record(l, c, k); await making.get(k); } return takes.get(k); }
 // The storyteller speaks a whole passage at once; from it come all the lines that are still missing.
 function record(l, c, k) {
@@ -62,7 +63,7 @@ function record(l, c, k) {
 }
 const hold = (k, r) => takes.set(k, { ...r, dur: r.pcm.length / r.rate, env: envelope(r.pcm, r.rate) });
 // A narration made on another site: the studio reads the words once itself, then finds every one of them in the file.
-const linesOf = (c, e = ep()) => e.shots.flatMap((s) => s.lines || []).filter((l) => l.text && !l.whisper && (e.cast.find((q) => q.id === l.who) || e.cast[0]).id === c.id);
+const linesOf = (c, e = ep()) => spoken(e).filter((l) => l.text && !l.whisper && (e.cast.find((q) => q.id === l.who) || e.cast[0]).id === c.id);
 const bringVoice = (id, files) => run(async () => {
   const at0 = cur, c = ep().cast.find((q) => q.id === id), own = linesOf(c), plain = { ...c }; delete plain.file; delete plain.fast; busy('Opening your recording', 0.02); const pcm = await openSound(files);
   const keys = own.map((l) => takeKey(l, plain, model)), back = await recall(keys.filter((k) => !takes.has(k))); back.forEach((r, k) => hold(k, r));

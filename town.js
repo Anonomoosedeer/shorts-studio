@@ -402,7 +402,7 @@ export async function createTown() {
       if (smear) for (let i = 1; i < 12; i++) { g.globalAlpha = 1 / (i + 1); g.drawImage(cv, smear * i * 20, 0, 1080, 1920); } g.globalAlpha = 1; // a whip pan is a blur, not a jump
       if (!gfx) { const vg = g.createRadialGradient(540, 900, 700, 540, 960, 1250); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(5,3,18,.26)'); g.fillStyle = vg; g.fillRect(0, 0, 1080, 1920); }
       if (shot.effect === 'flash' && u < 0.35) { g.fillStyle = `rgba(255,255,255,${1 - u / 0.35})`; g.fillRect(0, 0, 1080, 1920); }
-      if (card > 0) return drawOutro(g, card, 'Lilita');
+      if (card > 0) return drawOutro(g, card, 'Lilita', tl.asks);
       if (!words) return; // no words on the picture at all
       const hold = Math.min(HOLD, tl.shots[0].dur + (tl.shots[1]?.dur || 0)); if (t < hold || opening) drawTitle(g, ep.bigTitle || [], { font: 'Lilita', main: '#fff', accent: hex(ep.accent, '#ff5a4a'), tilt: -0.035 });
       if (t >= hold && !opening) for (const [txt, x, y, c] of spots) { g.save(); g.font = '66px Lilita'; // names wait until the title has gone
