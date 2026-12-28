@@ -10,7 +10,7 @@ In this repository on GitHub: **Settings → Pages → Deploy from a branch → 
 
 Press *New video*, open *Turn on the writer* and paste a free Google Gemini key from [aistudio.google.com/apikey](https://aistudio.google.com/apikey), once per device. After that the studio writes whole stories by itself, changes them when you ask, and watches every video back.
 
-- The free plan has limits per minute and per day. When they are used up, the writer goes on with another free model, or waits and carries on by itself.
+- One video takes a dozen questions or more. The free plan gives about 20 a day for each of the better models and about 500 for each Lite model (December 2026; yours are shown in Google AI Studio). When one is used up, the writer goes on with another free model. When all are, it says so and carries on by itself when Google gives new ones.
 - Searching the web, for fresh ideas and for facts about new old gear, only works with a key that has billing on.
 - On the free plan Google may use what you write to improve its products.
 - The key is remembered in that browser and only goes to Google. Let your device save it as a password too: it can then fill it in again if the browser clears the page, or in the Home Screen app. Private tabs forget it. Never put a key in this repository.
