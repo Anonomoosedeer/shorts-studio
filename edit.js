@@ -7,7 +7,7 @@ const LOUD = ['scream', 'shocked', 'angry', 'nervous', 'crying'];
 /** What the music is at each shot. */
 export const scoreOf = (ep) => { let m = ep.music || 'playful'; return ep.shots.map((s) => (m = s.music || m)); };
 /** Something happens in the shot that has to be seen in one go. */
-const event = (sh) => (sh.actors || []).some((a) => a.then?.poof || a.then?.spot || a.then?.size) || (sh.props || []).some((p) => p.key || (p.act && !['none', 'still', 'float'].includes(p.act)));
+const event = (sh) => (sh.actors || []).some((a) => a.then?.poof || a.then?.spot || a.then?.size || a.then?.wear) || (sh.props || []).some((p) => p.key || (p.act && !['none', 'still', 'float'].includes(p.act)));
 /** The shots that are entered with a whip pan: a new place, in a lively moment, and never often. */
 export function whips(ep, tl) {
   const M = scoreOf(ep), out = new Set(); let last = 3; if (ep.show !== 'town') return out;
