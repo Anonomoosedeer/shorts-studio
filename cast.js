@@ -3,7 +3,7 @@
 // on a computer is there on the phone. When either is missing, they stay in this browser and the page says so.
 import { T } from './world.js';
 import { readModel, sortPieces, packModel, LIMBS, LIMB_NAMES } from './avatar-import.js';
-import { wardrobe, faceSlot, crowdPick, chance } from './avatar.js';
+import { wardrobe, washedOut, faceSlot, crowdPick, chance } from './avatar.js';
 import { CREATURES, genies, recipeOf } from './creatures.js';
 import { MAIN, isMain } from './pack.js';
 
@@ -51,8 +51,8 @@ async function wake(r) { // reads a saved record into memory
   loading++; try {
     const m = await readModel(await Promise.all(r.files.map(async (f) => new File([await get(f)], f.name)))); if (isSet(r)) { live.set(r.id, { chunks: m.chunks, warnings: m.warnings }); wardrobe.putSet({ chunks: m.chunks, turn: r.turn || 0, rev: r.updated + ':' + (r.turn || 0) }); return; }
     if (r.ready) for (const c of new Set(m.chunks.map((q) => q.canvas))) if (c?.width === 1088) tread(c);
-    live.set(r.id, { chunks: m.chunks, warnings: m.warnings }); await dress(r);
-  } catch (e) { notes.set(r.id, [e.message, true]); } finally { loading--; }
+    live.set(r.id, { chunks: m.chunks, warnings: m.warnings }); await dress(r); again.delete(r.id);
+  } catch (e) { notes.set(r.id, [e.message, true]); live.delete(r.id); const n = again.get(r.id) || 0; if (r.ready && n < 3) { again.set(r.id, n + 1); loading++; setTimeout(() => { asked.delete(r.id); want(r.id); loading--; }, 600 * (n + 1)); } } finally { loading--; }
 }
 let rev = 0; async function dress(r) {
   const v = live.get(r.id); v.sorted = sortPieces(v.chunks, r.fix || {}); const art = {}; if (r.face === 'mine') for (const f of r.art || []) try { const b = await createImageBitmap(await get(f)), c = document.createElement('canvas'); c.width = c.height = 512; c.getContext('2d').drawImage(b, 0, 0, 512, 512); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; art[faceSlot(f.name)] = t; } catch { notes.set(r.id, [`${f.name} couldn't be read as a picture.`, true]); }
@@ -70,7 +70,7 @@ async function remove(r) { if (r.ready) { hidden.add(r.id); hide(); } recs.delet
 
 /** Stops a video being made with the wrong character standing in. */
 export async function ready(ep) {
-  const crowd = ep.show === 'town' ? ep.shots.reduce((n, s) => Math.max(n, Math.min(8, Math.round(s.crowd || 0))), 0) : 0, plays = ep.show === 'town' ? wardrobe.playing(ep) : new Map(), all = [...plays.values(), ...(crowd ? [false, true].flatMap((k) => crowdPick(crowd, ep, k)).map((q) => q.split('#')[0]) : [])]; filming = new Set(all); for (const id of all) if (!live.has(id)) { asked.delete(id); want(id); }
+  refresh(); const crowd = ep.show === 'town' ? ep.shots.reduce((n, s) => Math.max(n, Math.min(8, Math.round(s.crowd || 0))), 0) : 0, plays = ep.show === 'town' ? wardrobe.playing(ep) : new Map(), all = [...plays.values(), ...(crowd ? [false, true].flatMap((k) => crowdPick(crowd, ep, k)).map((q) => q.split('#')[0]) : [])]; filming = new Set(all); for (const id of all) if (!live.has(id)) { asked.delete(id); want(id); }
   const until = Date.now() + 60000; while ((loading || waiting || (db && !heard)) && Date.now() < until) await new Promise((r) => setTimeout(r, 200));
   for (const c of ep.cast) if (c.avatar && !wardrobe.has(c.avatar)) throw new Error(recs.has(c.avatar) ? `${c.name}'s avatar hasn't loaded. Reload the page and try again.` : `${c.name}'s avatar isn't here any more. Choose another one under Characters.`);
   if (ep.show === 'town') for (const c of ep.cast) if (!isBeast(c, ep.creatures) && !wardrobe.has(plays.get(c.id))) throw new Error(`Nobody has loaded to play ${c.name}. Reload the page, or add an avatar under Characters.`);
@@ -100,9 +100,16 @@ const hide = () => { try { localStorage.setItem('studio:hidden-avatars', JSON.st
 const made = new Map(); const readyMade = async () => { try { const r = await fetch('people/people.json'); if (!r.ok) return []; const all = (await r.json()).map((p) => ({ ...p, fix: {}, ready: true })); for (const p of all) made.set(p.id, p); return all; } catch { return []; } };
 // A renamed or adjusted ready-made person keeps those changes, but always wears the newest shipped files.
 const newest = (r) => { const m = made.get(r.id); return m && r.files.some((f) => shipped(f.asset || '')) ? { ...r, files: m.files.map((f) => ({ ...f })), pic: m.pic } : r; };
-let waiting = 0, tick = 0, filming = new Set(); const asked = new Set(), used = new Map(), ROOM = 44;
+let waiting = 0, tick = 0, filming = new Set(); const asked = new Set(), used = new Map(), ROOM = globalThis.matchMedia?.('(pointer: coarse)').matches ? 18 : 44, again = new Map();
+/** Lets go of somebody's shapes and pictures. Phones only give picture memory back at once when the picture is made tiny. */
+function letGo(id) { for (const c of new Set((live.get(id)?.chunks || []).map((q) => q.canvas))) if (c) c.width = c.height = 0; live.delete(id); wardrobe.drop(id); asked.delete(id); }
+/** The device wiped these pictures, so they are read again from the saved files. */
+function reload(ids) { ids = ids.filter((id) => live.has(id) && recs.has(id)); if (!ids.length) return; ids.forEach((id) => { letGo(id); asked.add(id); }); wakeAll(ids.map((id) => recs.get(id))); }
+const refresh = () => reload([...live.keys()].filter((id) => wardrobe.has(id) && washedOut(wardrobe.get(id))));
+wardrobe.faded = (id) => { setTimeout(() => reload([id])); };
+globalThis.document?.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 /** Loads a ready-made person the first time a picture needs them. A phone can't hold everybody at once, so the ones not seen for longest are put back. */
-function want(id) { used.set(id, ++tick); if (live.has(id) || asked.has(id)) return; const r = recs.get(id); if (!r) return; asked.add(id); wakeAll([r]); const on = new Set(X.wearing()), spare = [...live.keys()].filter((k) => recs.get(k)?.ready && !on.has(k) && !filming.has(k) && !shown.has(k)).sort((a, b) => (used.get(a) || 0) - (used.get(b) || 0)); for (const k of spare.slice(0, Math.max(0, live.size - ROOM))) { live.delete(k); wardrobe.drop(k); asked.delete(k); recs.get(k).files.forEach((f) => { delete f.blob; coming.delete(f.asset); coming.delete('pack:' + where(f.asset || '').split('#')[0]); }); } }
+function want(id) { used.set(id, ++tick); if (live.has(id) || asked.has(id)) return; const r = recs.get(id); if (!r) return; asked.add(id); wakeAll([r]); const on = new Set(X.wearing()), spare = [...live.keys()].filter((k) => recs.get(k)?.ready && !on.has(k) && !filming.has(k) && !shown.has(k)).sort((a, b) => (used.get(a) || 0) - (used.get(b) || 0)); for (const k of spare.slice(0, Math.max(0, live.size - ROOM))) { letGo(k); recs.get(k).files.forEach((f) => { delete f.blob; coming.delete(f.asset); coming.delete('pack:' + where(f.asset || '').split('#')[0]); }); } }
 // Which avatar plays each person. Somebody without one, or whose avatar was removed, is played by one that suits them.
 let casting = ['', null]; wardrobe.playing = (ep) => { genies(ep); const key = JSON.stringify([ep.id, ep.creatures ? Object.keys(ep.creatures) : 0, [...recs.keys()].join(), ep.cast.map((c) => [c.id, c.kind, c.avatar, c.name, c.voice, c.skin])]); if (casting[0] !== key) casting = [key, new Map(dressCast(ep.cast.map((c) => { const q = { ...c }; if (q.avatar && !recs.has(q.avatar)) delete q.avatar; return q; }), { luck: ep.id, own: ep.creatures }).filter((c) => c.avatar && !isBeast(c, ep.creatures)).map((c) => [c.id, c.avatar]))]; return casting[1]; };
 wardrobe.want = want; wardrobe.roster = () => people().map((r) => ({ id: r.id, tags: r.id === MAIN ? ' main ' : r.tags || '' }));
