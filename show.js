@@ -3,7 +3,7 @@
 // It only knows words, so it runs anywhere and is easy to test. town.js does the drawing.
 import { CREATURES } from './creatures.js';
 
-export const SHOWN = 1; // stories checked by an older version of this file are checked again
+export const SHOWN = 2; // stories checked by an older version of this file are checked again
 /** What somebody can suddenly have on their face or head. */
 export const WEAR = ['mustache', 'beard', 'glasses', 'crown', 'clown nose', 'long nose', 'bunny ears', 'cat ears', 'halo', 'horns', 'eye patch', 'party hat'];
 export const PUT = ['under', 'in', 'on', 'behind'];
@@ -14,6 +14,14 @@ export const ROOM = { bedroom: { bed: BED, pillow: PILLOW }, 'pink bedroom': { b
 export const FALL = 0.36, dropAt = (dur) => Math.min(0.55, dur * 0.28), smashAt = (dur) => dropAt(dur) + FALL;
 /** "under bed" as [how, what], or null. */
 export const putOf = (v) => { const m = /^(under|in|on|behind) ([a-z0-9 ]{2,28})$/.exec(String(v || '').toLowerCase().trim()); return m && [m[1], m[2]]; };
+
+/** What is on the blackboard, by what the lesson is about. */
+export const BOARD = { '': 'A B C  1 2 3', math: '+  -  x  =  +', history: '1492  1776', science: 'H2O = water', music: 'do re mi fa', spelling: 'c-a-t  cat', art: 'red + blue = ?' };
+const LESSON = [['math', /\b(math|maths|multiplication|fractions?|algebra|times tables?)\b/i], ['history', /\bhistory\b/i], ['science', /\b(science|chemistry|biology|physics)\b/i], ['music', /\b(music|choir) (class|lesson|test|teacher)\b/i], ['spelling', /\bspelling\b/i], ['art', /\bart (class|lesson|teacher)\b/i]];
+/** The lesson of the whole story, so the board never changes between two shots. */
+export function boardOf(ep) {
+  const said = ep.shots.filter((s) => s.place === 'classroom').flatMap((s) => (s.lines || []).map((l) => l.text)).join(' '); return LESSON.find(([, r]) => r.test(said))?.[0] || '';
+}
 
 const NOUN = { // what people say: the thing the studio has
   teapot: 'teapot', vase: 'vase', mug: 'teacup', cup: 'teacup', teacup: 'teacup', plate: 'plates', plates: 'plates', dish: 'plates', dishes: 'plates', bowl: 'bowl', jar: 'jar', lamp: 'lamp', mirror: 'mirror', bottle: 'bottle', glass: 'bottle', window: null, clock: 'clock', phone: 'phone', tv: 'tv', television: 'tv', radio: 'radio', camera: 'camera', trophy: 'trophy', statue: 'statue', snowman: 'snowman', egg: 'egg', lightbulb: 'lightbulb', pot: 'pot', cake: 'cake', chair: 'chair',
@@ -34,6 +42,15 @@ const INSIDE = /room|kitchen|office|hallway|house|shop|store|library|cafe|diner|
 const how = (w) => ({ underneath: 'under', inside: 'in', into: 'in' })[w.toLowerCase()] || w.toLowerCase();
 const part = (text, i) => Math.round(Math.max(0.12, Math.min(0.85, i / Math.max(1, text.length))) * 100) / 100;
 
+const SHEET = ['paper', 'letter', 'photo', 'receipt'], IDLE = ['stand', 'hide', 'peek', 'reach', 'point', 'look up', 'think', 'freeze', 'hold up', 'shrug', 'gasp', 'nod', 'kneel'];
+/** A sheet of paper doesn't hang in the air or stand on its edge: somebody who has their hands free holds it up. Unless the words say that it flies. */
+export function inHand(s, ep) {
+  const said = (s.lines || []).map((l) => l.text).join(' '), beast = (id) => ep.cast.find((c) => c.id === id)?.kind; if (ep.show !== 'town' || s.powers?.length || s.fight || /\b(float|floats|floated|floating|fl(y|ies|ew|ying)|blew|wind|magic|air|sky)\b/i.test(said)) return s;
+  for (const p of s.props || []) { if (!SHEET.includes(p.thing) || p.by || p.put || ![undefined, 'still', 'float', 'shake', 'glow'].includes(p.act) || p.at === 'sky' || p.size === 'giant') continue;
+    const free = (s.actors || []).filter((a) => !beast(a.who) && !a.on && !(a.size < 0.5) && IDLE.includes(a.do || 'stand') && !s.props.some((q) => q.by === a.who)), a = free.find((x) => (s.lines || []).some((l) => l.who === x.who)) || free[0]; if (!a) continue;
+    p.by = a.who; a.do = 'hold up'; if (a.face !== 'camera') a.face = 'camera'; for (const k of ['at', 'act', 'size']) delete p[k]; if (a.then?.do) delete a.then.do; }
+  return s;
+}
 /** The story with everything its words promise in the picture. Gives back a copy, and leaves alone what is already shown. */
 export function showIt(ep) {
   if (ep?.show !== 'town' || ep.shown === SHOWN) return ep; const e = structuredClone(ep), broken = new Map(), worn = new Map(), lies = new Map(), gagged = new Set(), swaps = new Map(); let last = null, he = null, stash = null;
@@ -100,7 +117,7 @@ export function showIt(ep) {
     const gag = /\b(sock|tape|bandana|scarf)\s+(?:over|on|around|in)\s+\w+(?:'s)?\s+(?:mouth|nose|snout)\b/i.exec(text); if (gag) { gagged.add(gag[1].toLowerCase()); for (const p of s.props) if (p.thing === gag[1].toLowerCase()) { const other = A.find((a) => a.who !== p.by); if (p.by && other && p.how !== 'mouth') { p.by = other.who; p.how = 'mouth'; } if (p.how === 'mouth') { s.cut = false; const on = P.find((p) => p.how === 'mouth')?.by; if (on) { s.camera = 'mid'; s.focus = on; } } } }
     // Right after something was hidden, it is still there, and nobody hides behind a box that was never in the story.
     if (stash && stash.place === s.place && out.length > stash.at && out.length - stash.at < 3) { if (!P.some((p) => p.put) && P.length < 5) { const t = stash.p.put.split(' ')[1]; if ((ROOM[s.place] || {})[t]) { s.props = s.props.filter((p) => p.thing !== t); } if ((ROOM[s.place] || {})[t] || s.props.some((p) => p.thing === t)) { s.props.push({ ...stash.p, slide: undefined, key: undefined }); for (const a of A) if (a.do === 'hide') a.do = 'kneel'; } } } else if (out.length > (stash?.at ?? 0)) stash = null;
-    if (!s.props.length) delete s.props; out.push(s);
+    inHand(s, e); if (!s.props.length) delete s.props; out.push(s);
   }
   e.shots = out; e.shown = SHOWN; return e;
 }
