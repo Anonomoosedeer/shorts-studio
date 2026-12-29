@@ -2,6 +2,7 @@
 // as the creatures, so shots, props, moods and talking all work on it unchanged.
 import { T } from './world.js';
 import { bounds, faceNormal } from './avatar-import.js';
+import { hero, roundEdges } from './hero.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (a, b, v) => { const p = clamp((v - a) / (b - a)); return p * p * (3 - 2 * p); };
 const HALF = 0.5; // the studio's people have legs 1 unit long; R6 legs are 2 studs
@@ -19,7 +20,7 @@ export function crowdPick(n, ep, school) {
 export const wearKey = (c) => (c.avatar && ready.has(c.avatar) ? c.avatar + ':' + ready.get(c.avatar).rev : '');
 
 const css = (c) => '#' + new T.Color().setRGB(...c, T.SRGBColorSpace).getHexString();
-function material(p) {
+function material(p, tone) {
   let map = null, cut = false;
   if (p.canvas) {
     let c = p.canvas; const px = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data; let clear = 0; for (let i = 3; i < px.length; i += 16) if (px[i] < 128) clear++;
@@ -27,7 +28,7 @@ function material(p) {
     map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.flipY = p.flipY; map.wrapS = map.wrapT = T.RepeatWrapping; map.anisotropy = 4;
   }
   const m = new T.MeshStandardMaterial({ map, roughness: map || p.body ? 0.62 : /cloth/.test(p.name) ? 0.92 : 0.36, side: p.body ? T.FrontSide : T.DoubleSide }); if (!map) m.color.setRGB(...p.color, T.SRGBColorSpace);
-  if (cut) m.alphaTest = 0.5; if (p.opacity < 0.99) { m.transparent = true; m.opacity = p.opacity; } return m;
+  if (cut) m.alphaTest = 0.5; if (p.opacity < 0.99) { m.transparent = true; m.opacity = p.opacity; } return tone === undefined ? m : hero(m, { skin: tone, cloth: p.body ? 1 : 0, rim: p.body ? 1 : 1.25 });
 }
 function geometry(pos, nor, uv, o) { const g = new T.BufferGeometry(), q = new Float32Array(pos.length); for (let i = 0; i < q.length; i += 3) { q[i] = (pos[i] - o[0]) * HALF; q[i + 1] = (pos[i + 1] - o[1]) * HALF; q[i + 2] = (pos[i + 2] - o[2]) * HALF; } g.setAttribute('position', new T.BufferAttribute(q, 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(uv), 2)); return g; }
 
@@ -43,7 +44,7 @@ function sliced(p, planes) {
 const I4 = new T.Matrix4();
 /** One moving piece over three joints: the upper part, a joint that turns half as far (so the bend stays full and round), and the lower part. */
 function bendy(p, o, y, soft, mat, skeleton) {
-  const Y = y / HALF + o[1], D = soft / HALF, q = sliced(p, [Y + D, Y + D * 0.5, Y, Y - D * 0.5, Y - D]), g = geometry(q.pos, q.nor, q.uv, o), n = q.pos.length / 3, ix = new Uint16Array(n * 4), w = new Float32Array(n * 4), at = g.attributes.position;
+  const Y = y / HALF + o[1], D = soft / HALF, q = sliced(p, [Y + D, Y + D * 0.5, Y, Y - D * 0.5, Y - D]), g = (p.body ? roundEdges : (v) => v)(geometry(q.pos, q.nor, q.uv, o)), n = q.pos.length / 3, ix = new Uint16Array(n * 4), w = new Float32Array(n * 4), at = g.attributes.position;
   for (let i = 0; i < n; i++) { const u = Math.max(0, Math.min(2, 1 - (at.getY(i) - y) / soft)), a = Math.min(1, Math.floor(u)), k = u - a; ix[i * 4] = a; ix[i * 4 + 1] = a + 1; w[i * 4] = 1 - k; w[i * 4 + 1] = k; }
   g.setAttribute('skinIndex', new T.BufferAttribute(ix, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(w, 4)); const m = new T.SkinnedMesh(g, mat); m.bind(skeleton, I4); m.frustumCulled = false; return m;
 }
@@ -60,8 +61,8 @@ function skin(parts) {
 function facePatch(parts, joint, pivot) {
   const pos = [], nor = [], uv = [], b = bounds(parts.map((p) => p.pos)), s = b.getSize(new T.Vector3()), size = Math.min(s.x, s.y) * 0.96, cx = (b.min.x + b.max.x) / 2, cy = (b.min.y + b.max.y) / 2;
   for (const p of parts) for (let i = 0; i < p.pos.length; i += 9) { if (faceNormal(p.pos, i)[2] < 0.12) continue; for (let k = i; k < i + 9; k += 3) { pos.push(p.pos[k], p.pos[k + 1], p.pos[k + 2]); nor.push(p.nor[k], p.nor[k + 1], p.nor[k + 2]); uv.push((p.pos[k] - cx) / size + 0.5, (p.pos[k + 1] - cy) / size + 0.5); } }
-  if (!pos.length) return null; const g = geometry(pos, nor, uv, pivot), mk = (n) => new (n > 1 ? T.MeshPhysicalMaterial : T.MeshStandardMaterial)({ roughness: 0.62, ...(n > 1 ? { specularIntensity: 0 } : {}), /* drawn eyes never catch a shine, or a lamp close by greys one out */ transparent: n > 1, polygonOffset: true, polygonOffsetFactor: -n, polygonOffsetUnits: -n * 2, depthWrite: false });
-  const cover = new T.Mesh(g, mk(1)), art = new T.Mesh(g, mk(2)); cover.renderOrder = 1; art.renderOrder = 2; cover.receiveShadow = art.receiveShadow = true; const tone = skin(parts); cover.material.color.setRGB(...tone, T.SRGBColorSpace); joint.add(cover, art); return { cover, art, tone };
+  if (!pos.length) return null; const g = roundEdges(geometry(pos, nor, uv, pivot)), tone = skin(parts), mk = (n) => hero( new (n > 1 ? T.MeshPhysicalMaterial : T.MeshStandardMaterial)({ roughness: 0.62, ...(n > 1 ? { specularIntensity: 0 } : {}), /* drawn eyes never catch a shine, or a lamp close by greys one out */ transparent: n > 1, polygonOffset: true, polygonOffsetFactor: -n, polygonOffsetUnits: -n * 2, depthWrite: false }), n > 1 ? { rim: 0 } : { skin: tone });
+  const cover = new T.Mesh(g, mk(1)), art = new T.Mesh(g, mk(2)); cover.renderOrder = 1; art.renderOrder = 2; cover.receiveShadow = art.receiveShadow = true; cover.material.color.setRGB(...tone, T.SRGBColorSpace); joint.add(cover, art); return { cover, art, tone };
 }
 
 // Plain block-avatar faces: small solid black eyes, a thin curved mouth, and brows only when the mood needs them.
@@ -116,7 +117,8 @@ export function avatarPerson(id, L) {
   const span = (l) => { const b = bounds(pieces.filter((p) => p.limb === l).map((p) => p.pos)), y = joint[l][1][1]; return [(b.min.y - y) * HALF, (b.max.y - y) * HALF]; }, has = (l) => pieces.some((p) => p.limb === l && p.pos.length), bends = {};
   for (const [l, k] of [['armR', 0.5], ['armL', 0.5], ['legR', 0.5], ['legL', 0.5]]) if (has(l)) { const [a, b] = span(l); bends[l] = Object.assign(hinge(joint[l][0], a + (b - a) * k), { soft: Math.min(0.17, (b - a) * 0.17), end: a }); }
   const skull = pieces.filter((p) => p.limb === 'head' && p.body); let hair = null; if (skull.length) { const b = bounds(skull.map((p) => p.pos)), y0 = body.neck, low = (b.min.y - y0) * HALF, mid = low + (b.max.y - b.min.y) * HALF * 0.45, long = pieces.filter((p) => p.limb === 'head' && !p.body && (bounds([p.pos]).min.y - y0) * HALF < low - 0.06); if (long.length) hair = Object.assign(hinge(head, mid), { soft: 0.34, long: new Set(long) }); }
-  for (const p of pieces) { const key = [p.canvas && (p.canvas.uid ||= Math.random()), p.body, p.color, p.opacity, /cloth/.test(p.name)].join(); if (!mats.has(key)) mats.set(key, material(p)); const [g, o] = joint[p.limb], B = p.limb === 'head' ? (hair?.long.has(p) ? hair : null) : bends[p.limb], m = B ? bendy(p, o, B.y, B.soft, mats.get(key), B.skeleton) : new T.Mesh(geometry(p.pos, p.nor, p.uv, o), mats.get(key)); m.castShadow = m.receiveShadow = true; m.userData.alone = 1; m.userData.skin = 1; g.add(m); }
+  const flesh = skull.length ? skin(skull) : null;
+  for (const p of pieces) { const key = [p.canvas && (p.canvas.uid ||= Math.random()), p.body, p.color, p.opacity, /cloth/.test(p.name)].join(); if (!mats.has(key)) mats.set(key, material(p, flesh)); const [g, o] = joint[p.limb], B = p.limb === 'head' ? (hair?.long.has(p) ? hair : null) : bends[p.limb], m = B ? bendy(p, o, B.y, B.soft, mats.get(key), B.skeleton) : new T.Mesh((p.body ? roundEdges : (v) => v)(geometry(p.pos, p.nor, p.uv, o)), mats.get(key)); m.castShadow = m.receiveShadow = true; m.userData.alone = 1; m.userData.skin = 1; g.add(m); }
   const heads = pieces.filter((p) => p.limb === 'head' && p.body), patch = heads.length && a.face !== 'own' ? facePatch(heads, head, joint.head[1]) : null, top = (pieces.length ? bounds(pieces.map((p) => p.pos)).max.y : 5.2) * HALF, scale = L.scale === 0.74 ? 0.84 : L.scale || 1;
   let ink = null, tex = null; if (patch) { patch.cover.visible = a.cover !== false; if (a.face === 'moving') { const c = document.createElement('canvas'); c.width = c.height = 512; ink = c.getContext('2d'); tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4; patch.art.material.map = tex; } else patch.art.visible = false; }
   const look = { ...L, scale, headScale: 0.76, avatar: id, waiting: a === NOBODY, skin: patch ? css(patch.tone) : '#e9a878', eyes: a.eyes || 'tall', blush: a.marks?.includes('blush') ? 1 : 0, freckles: a.marks?.includes('freckles') ? 1 : 0, browC: a.brow || '#15131a' };
