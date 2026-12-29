@@ -1,5 +1,5 @@
 // Lets anyone in an episode wear one of the person's own avatars. An avatar answers to the same calls
-// as the studio's own people in rig.js, so shots, props, moods and talking all work on it unchanged.
+// as the creatures, so shots, props, moods and talking all work on it unchanged.
 import { T } from './world.js';
 import { bounds, faceNormal } from './avatar-import.js';
 
@@ -7,13 +7,13 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (a, b, 
 const HALF = 0.5; // the studio's people have legs 1 unit long; R6 legs are 2 studs
 const ready = new Map(); let set = null; // filled by cast.js: id -> { sorted, face, cover, art, rev }
 export const wardrobe = { put(id, v) { ready.set(id, v); }, drop(id) { ready.delete(id); }, has: (id) => ready.has(id), get: (id) => ready.get(id), ids: () => [...ready.entries()].sort((a, b) => (a[1].odd ? 1 : 0) - (b[1].odd ? 1 : 0) || (a[1].made || 0) - (b[1].made || 0)).map((e) => e[0]), putSet(v) { set = v; }, set: () => set };
-Object.assign(wardrobe, { want: () => {}, roster: () => [] }); // cast.js fills these in: want(id) loads somebody who is needed, roster() is everybody there is
+Object.assign(wardrobe, { want: () => {}, roster: () => [], playing: (ep) => new Map(ep.cast.map((c) => [c.id, c.avatar])) }); // cast.js fills these in: want(id) loads somebody who is needed, roster() is everybody there is, playing(ep) says which avatar plays each person
 const lot = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822519); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 export const chance = lot;
 /** Who stands around in the back. Every video gets its own mix, always the same one for that video. Nobody from the cast, never the main character, no pirates. */
 const RARE = [' main ', ' odd ', ' king ', ' queen ', ' wizard ', ' knight ', ' pirate ', ' thief ', ' baby ', ' astronaut ', ' lifeguard ', ' fire '];
 export function crowdPick(n, ep, school) {
-  const busy = new Set(ep.cast.map((c) => c.avatar)), is = (r, w) => (r.tags || '').includes(` ${w} `), all = wardrobe.roster().filter((r) => !busy.has(r.id) && !RARE.some((w) => (r.tags || '').includes(w))), kids = all.filter((r) => is(r, 'pupil') || is(r, 'kid')), pool = school && kids.length > 3 ? kids : all.filter((r) => !is(r, 'pupil'));
+  const busy = new Set(wardrobe.playing(ep).values()), is = (r, w) => (r.tags || '').includes(` ${w} `), all = wardrobe.roster().filter((r) => !busy.has(r.id) && !RARE.some((w) => (r.tags || '').includes(w))), kids = all.filter((r) => is(r, 'pupil') || is(r, 'kid')), pool = school && kids.length > 3 ? kids : all.filter((r) => !is(r, 'pupil'));
   return pool.map((r) => [lot((ep.id || ep.title || '') + r.id) + (school && is(r, 'pupil') ? 0.35 : 0), r.id]).sort((a, b) => b[0] - a[0]).slice(0, n).map((q) => q[1] + '#0');
 }
 export const wearKey = (c) => (c.avatar && ready.has(c.avatar) ? c.avatar + ':' + ready.get(c.avatar).rev : '');
@@ -103,11 +103,13 @@ export function faceSlot(name) {
 function pickArt(art, f) { const mood = f.mouth === 'teeth' && (f.brow || 0) < 0 ? 'scared' : SLOT[f.mouth] || 'neutral', open = (f.open || 0) > 0.16; if (f.blink && !open && art.blink) return art.blink; return (open && (art[mood + '-talk'] || (!art[mood] && art['neutral-talk']))) || art[mood] || (open && art['neutral-talk']) || art.neutral || Object.values(art)[0] || null; }
 
 /** L is the look the episode gives this person; only its size is used. */
+// Somebody whose avatar is still on its way: the same joints with nothing on them, so nothing is drawn.
+const NOBODY = { sorted: { pieces: [], body: { hip: 2, neck: 4, side: 1, shoulder: 3.5 } }, face: 'own' };
 export function avatarPerson(id, L) {
-  const a = ready.get(id), { pieces, body } = a.sorted, root = new T.Group(), hips = new T.Group(), torso = new T.Group(), neck = new T.Group(), head = new T.Group(), S = body.shoulder ?? body.neck - 0.5, side = body.side;
+  const a = ready.get(id) || NOBODY, { pieces, body } = a.sorted, root = new T.Group(), hips = new T.Group(), torso = new T.Group(), neck = new T.Group(), head = new T.Group(), S = body.shoulder ?? body.neck - 0.5, side = body.side;
   const legUp = body.hip * HALF, neckUp = (body.neck - body.hip) * HALF; root.add(hips); hips.position.y = legUp; hips.add(torso); neck.position.y = neckUp; torso.add(neck); neck.add(head);
   const limb = (parent, x, y) => { const g = new T.Group(); g.position.set(x * HALF, y * HALF, 0); parent.add(g); return g; };
-  // Index 0 is on -x and 1 on +x, as in rig.js. The avatar faces +z, so -x is its right side.
+  // Index 0 is on -x and 1 on +x. The avatar faces +z, so -x is its right side.
   const arms = [limb(torso, -side, S - body.hip), limb(torso, side, S - body.hip)], legs = [limb(hips, -side / 2, 0), limb(hips, side / 2, 0)];
   const joint = { head: [head, [0, body.neck, 0]], torso: [torso, [0, body.hip, 0]], armR: [arms[0], [-side, S, 0]], armL: [arms[1], [side, S, 0]], legR: [legs[0], [-side / 2, body.hip, 0]], legL: [legs[1], [side / 2, body.hip, 0]] }, mats = new Map();
   // Elbows and knees sit where they would on a real arm or leg, and long hair hangs from a joint of its own.
@@ -115,9 +117,9 @@ export function avatarPerson(id, L) {
   for (const [l, k] of [['armR', 0.5], ['armL', 0.5], ['legR', 0.5], ['legL', 0.5]]) if (has(l)) { const [a, b] = span(l); bends[l] = Object.assign(hinge(joint[l][0], a + (b - a) * k), { soft: Math.min(0.17, (b - a) * 0.17), end: a }); }
   const skull = pieces.filter((p) => p.limb === 'head' && p.body); let hair = null; if (skull.length) { const b = bounds(skull.map((p) => p.pos)), y0 = body.neck, low = (b.min.y - y0) * HALF, mid = low + (b.max.y - b.min.y) * HALF * 0.45, long = pieces.filter((p) => p.limb === 'head' && !p.body && (bounds([p.pos]).min.y - y0) * HALF < low - 0.06); if (long.length) hair = Object.assign(hinge(head, mid), { soft: 0.34, long: new Set(long) }); }
   for (const p of pieces) { const key = [p.canvas && (p.canvas.uid ||= Math.random()), p.body, p.color, p.opacity, /cloth/.test(p.name)].join(); if (!mats.has(key)) mats.set(key, material(p)); const [g, o] = joint[p.limb], B = p.limb === 'head' ? (hair?.long.has(p) ? hair : null) : bends[p.limb], m = B ? bendy(p, o, B.y, B.soft, mats.get(key), B.skeleton) : new T.Mesh(geometry(p.pos, p.nor, p.uv, o), mats.get(key)); m.castShadow = m.receiveShadow = true; m.userData.alone = 1; m.userData.skin = 1; g.add(m); }
-  const heads = pieces.filter((p) => p.limb === 'head' && p.body), patch = heads.length && a.face !== 'own' ? facePatch(heads, head, joint.head[1]) : null, top = bounds(pieces.map((p) => p.pos)).max.y * HALF, scale = L.scale === 0.74 ? 0.84 : L.scale || 1;
+  const heads = pieces.filter((p) => p.limb === 'head' && p.body), patch = heads.length && a.face !== 'own' ? facePatch(heads, head, joint.head[1]) : null, top = (pieces.length ? bounds(pieces.map((p) => p.pos)).max.y : 5.2) * HALF, scale = L.scale === 0.74 ? 0.84 : L.scale || 1;
   let ink = null, tex = null; if (patch) { patch.cover.visible = a.cover !== false; if (a.face === 'moving') { const c = document.createElement('canvas'); c.width = c.height = 512; ink = c.getContext('2d'); tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4; patch.art.material.map = tex; } else patch.art.visible = false; }
-  const look = { ...L, scale, headScale: 0.76, avatar: id, skin: patch ? css(patch.tone) : '#e9a878', eyes: a.eyes || 'tall', blush: a.marks?.includes('blush') ? 1 : 0, freckles: a.marks?.includes('freckles') ? 1 : 0, browC: a.brow || '#15131a' };
+  const look = { ...L, scale, headScale: 0.76, avatar: id, waiting: a === NOBODY, skin: patch ? css(patch.tone) : '#e9a878', eyes: a.eyes || 'tall', blush: a.marks?.includes('blush') ? 1 : 0, freckles: a.marks?.includes('freckles') ? 1 : 0, browC: a.brow || '#15131a' };
   const armB = [bends.armR, bends.armL], legB = [bends.legR, bends.legL], api = { root, hips, torso, neck, head, arms, legs, loose: hair ? [hair.low] : [], look, s: scale, prev: '', headY: legUp + neckUp + 0.3, h: top + 0.03 };
   api.setFace = (f) => { if (!patch) return; const k = JSON.stringify(f, (_, v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : v)); if (k === api.prev) return; api.prev = k; if (ink) { flatFace(ink, JSON.parse(k), look); tex.needsUpdate = true; } else { const m = pickArt(a.art || {}, f); patch.art.visible = !!m; if (m && patch.art.material.map !== m) { patch.art.material.map = m; patch.art.material.needsUpdate = true; } } };
   // Every pose says where a hand and a foot should be. The arm points there and the elbow folds on the way, the knee is worked out

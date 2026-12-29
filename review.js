@@ -79,11 +79,11 @@ export function moments(tl, cuts, room, odd = []) {
   return want.sort((a, b) => b.rank - a.rank).slice(0, room).map((w) => w.t).sort((a, b) => a - b).map((t) => ({ t, shot: Math.max(0, shot(t)) }));
 }
 const pause = () => new Promise((r) => setTimeout(r, 0));
-/** Contact sheets with the number of the shot and the time on every picture. Real frames, with the words that are on them. */
+/** Contact sheets with the number of the shot and the time on every picture. Real frames, with the title that is on them. A single spoken word says nothing in a still picture, so those are left off. */
 export async function sheets({ engine, ep, tl, list, cols = 4, rows = 2, signal, tell, note = '' }) {
-  const out = [], per = cols * rows, w = 1080 / cols, h = (w * 16) / 9; engine.size(540, 960, false);
+  const out = [], film = ep.captions === 'one word' ? { ...ep, captions: 'none' } : ep, per = cols * rows, w = 1080 / cols, h = (w * 16) / 9; engine.size(540, 960, false);
   for (let i = 0; i < list.length; i += per) { const part = list.slice(i, i + per), c = document.createElement('canvas'); c.width = 1080; c.height = h * Math.ceil(part.length / cols); const g = c.getContext('2d', { alpha: false });
-    for (const [j, m] of part.entries()) { if (signal?.aborted) throw stopped(); const x = (j % cols) * w, y = Math.floor(j / cols) * h, k = w / 1080; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.setTransform(k, 0, 0, k, x, y); engine.frame(g, ep, tl, m.t); g.restore(); g.setTransform(1, 0, 0, 1, x, y); const s = `${note}${m.shot + 1} · ${m.t.toFixed(1)}s`; g.font = '700 19px sans-serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.globalAlpha = 1; g.fillStyle = '#17131f'; g.fillRect(0, 0, g.measureText(s).width + 16, 28); g.fillStyle = '#fff'; g.fillText(s, 8, 21); g.setTransform(1, 0, 0, 1, 0, 0); tell?.((i + j) / list.length); await pause(); }
+    for (const [j, m] of part.entries()) { if (signal?.aborted) throw stopped(); const x = (j % cols) * w, y = Math.floor(j / cols) * h, k = w / 1080; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.setTransform(k, 0, 0, k, x, y); engine.frame(g, film, tl, m.t); g.restore(); g.setTransform(1, 0, 0, 1, x, y); const s = `${note}${m.shot + 1} · ${m.t.toFixed(1)}s`; g.font = '700 19px sans-serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.globalAlpha = 1; g.fillStyle = '#17131f'; g.fillRect(0, 0, g.measureText(s).width + 16, 28); g.fillStyle = '#fff'; g.fillText(s, 8, 21); g.setTransform(1, 0, 0, 1, 0, 0); tell?.((i + j) / list.length); await pause(); }
     out.push(await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.86))); }
   return out;
 }

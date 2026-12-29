@@ -60,7 +60,9 @@ export function lips(tl, who, t) {
   for (const l of tl.lines) if (l.who === who && t >= l.start - 0.02 && t < l.start + l.dur) for (const [w, a, b] of l.words) if (t >= a && t < b) { const s = w.toLowerCase().replace(/[^a-z]/g, ''); if (!s) return 'e'; const at = Math.min(s.length - 1, Math.floor(clamp((t - a) / Math.max(0.05, b - a)) * s.length)), hit = LIPS.find(([r]) => r.test(s.slice(at))); return hit ? hit[1] : 'e'; } return 'e';
 }
 
-// Captions: two or three words at a time, with the spoken word lit up.
+/** The looks captions can have: one bold white word at a time, or none. Without either it is two or three words with the spoken one lit up. */
+export const CAPTIONS = ['one word', 'none'];
+/** max: how many letters fit in one go. 0 gives every word a caption of its own. */
 export function captionChunks(tl, max = 18) {
   const out = [];
   for (const l of tl.lines) { let cur = []; const push = () => { if (cur.length) out.push({ who: l.who, whisper: l.whisper, words: cur }); cur = []; };
@@ -72,11 +74,12 @@ export function outlined(g, txt, x, y, size, fill, font, stroke = '#17131f', st 
 export function drawCaption(g, chunks, t, o) {
   const c = chunks.find((q) => t >= q.a && t < q.b); if (!c) return;
   const txt = c.words.map((w) => (c.whisper ? w[0] : o.upper ? w[0].toUpperCase().replace(/[.,;:]$/, '') : w[0].replace(/[.,;:]$/, '')));
-  let size = o.size; const f = o.font; g.font = `${size}px ${f}`; const width = () => txt.reduce((s, w) => s + g.measureText(w).width, 0) + (g.measureText(' ').width + size * 0.06) * (txt.length - 1); let tot = width();
+  let size = o.size; const f = o.font, only = o.one && !c.whisper; g.font = `${size}px ${f}`; const width = () => txt.reduce((s, w) => s + g.measureText(w).width, 0) + (g.measureText(' ').width + size * 0.06) * (txt.length - 1); let tot = width();
   if (tot > 850) { size *= 850 / tot; g.font = `${size}px ${f}`; tot = width(); }
-  const pop = 0.9 + 0.1 * clamp((t - c.a) / 0.09); g.save(); g.translate(o.x, o.y); g.scale(pop, pop); if (c.whisper) g.transform(1, 0, -0.16, 1, 0, 0); g.textAlign = 'left'; g.textBaseline = 'middle';
+  const p = clamp((t - c.a) / 0.11), pop = only ? 0.72 + 0.28 * p + 0.16 * Math.sin(p * Math.PI) : 0.9 + 0.1 * clamp((t - c.a) / 0.09); // a single word jumps out
+  g.save(); g.translate(o.x, o.y); g.scale(pop, pop); if (c.whisper) g.transform(1, 0, -0.16, 1, 0, 0); g.textAlign = 'left'; g.textBaseline = 'middle';
   let x = -tot / 2; const gp = g.measureText(' ').width + size * 0.06;
-  txt.forEach((w, i) => { const on = t >= c.words[i][1] - 0.02 && t < (c.words[i + 1]?.[1] ?? c.b); outlined(g, w, x, 0, size, c.whisper ? '#9ff0ff' : on ? o.on : '#fff', f, o.stroke); x += g.measureText(w).width + gp; }); g.restore();
+  txt.forEach((w, i) => { const on = t >= c.words[i][1] - 0.02 && t < (c.words[i + 1]?.[1] ?? c.b); outlined(g, w, x, 0, size, c.whisper ? '#9ff0ff' : on ? o.on : '#fff', f, o.stroke, only ? 0.32 : undefined); x += g.measureText(w).width + gp; }); g.restore();
 }
 export function drawTitle(g, lines, o) { // the big words that hold the first seconds
   const L = lines.filter(Boolean).slice(0, 2); if (!L.length) return; g.save(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.translate(540, 330); if (o.tilt) g.rotate(o.tilt);
