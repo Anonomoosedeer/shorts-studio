@@ -404,7 +404,7 @@ export async function createTown() {
     last = { shot, si, heads }; const spots = tags.map(([txt, who, col]) => { const q = heads.get(who); V.set(q[0], q[1] + 0.95 * q[3] * (q[4].look.headScale || 1), q[2]).project(cam); return [txt, 540 + V.x * 540, 960 - V.y * 960, col]; }); return { si, u, shot, spots, smear: Math.abs(smear) > 0.04 ? smear : 0, dur: ts.dur };
   }
 
-  let W = 0, HH = 0, memo = null, chunks = null, single = false, cuts = [], roles = [], jumps = new Set(); const HOLD = 2.6;
+  let W = 0, HH = 0, memo = null, chunks = null, single = false, held = null, cuts = [], roles = [], jumps = new Set(); const HOLD = 2.6;
   // Before a picture is shown, the camera looks at it from a few sides and takes the first one where the face that matters can be seen.
   const TRY = [{}, { yaw: 0.5 }, { yaw: -0.5 }, { lift: 0.3 }, { yaw: 0.85, lift: 0.1 }, { yaw: -0.85, lift: 0.1 }, { lift: 0.3, yaw: 0.6 }, { lift: 0.3, yaw: -0.6 }, { yaw: 1.2 }, { yaw: -1.2 }, { lift: -0.22 }, { camera: 'group', focus: undefined }, { tight: 1.5 }];
   function scout(ep, tl, t) {
@@ -418,8 +418,10 @@ export async function createTown() {
       const card = t - tl.outro; if (card > 0) t = tl.outro; // the last picture holds under the end card
       ep = stagedEp(ep); const opening = t < COVER, words = !ep.clean; if (opening) { place(ep.shots[0].place, ep); ({ ep, tl, t } = coverAt(ep, tl, t)); } // every video opens on its thumbnail
       if (memo !== tl) { memo = tl; chunks = null; cuts = plan(ep, tl); jumps = whips(ep, tl); roles = casting(ep); things.forEach((o) => dispose(o)); things = new Map(); }
-      if (!opening) scout(ep, tl, t); const { u, shot, spots, smear } = draw(ep, tl, t); g.drawImage(cv, 0, 0, 1080, 1920);
-      if (smear) for (let i = 1; i < 12; i++) { g.globalAlpha = 1 / (i + 1); g.drawImage(cv, smear * i * 20, 0, 1080, 1920); } g.globalAlpha = 1; // a whip pan is a blur, not a jump
+      // Nothing moves behind the end card, so while it plays its picture is drawn once and kept.
+      const go = !(card > 0 && held?.tl === tl && held.w === W && card > held.card && card - held.card < 0.3); if (go) { if (!opening) scout(ep, tl, t); const out = draw(ep, tl, t); held = { out, pic: cv }; if (card > 0) { const pic = document.createElement('canvas'); pic.width = W; pic.height = HH; pic.getContext('2d', { alpha: false }).drawImage(cv, 0, 0); held = { out, pic, tl, w: W }; } } held.card = card;
+      const { out: { u, shot, spots, smear }, pic } = held; g.drawImage(pic, 0, 0, 1080, 1920);
+      if (smear) for (let i = 1; i < 12; i++) { g.globalAlpha = 1 / (i + 1); g.drawImage(pic, smear * i * 20, 0, 1080, 1920); } g.globalAlpha = 1; // a whip pan is a blur, not a jump
       if (!gfx) { const vg = g.createRadialGradient(540, 900, 700, 540, 960, 1250); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(5,3,18,.26)'); g.fillStyle = vg; g.fillRect(0, 0, 1080, 1920); }
       if (shot.effect === 'flash' && u < 0.35) { g.fillStyle = `rgba(255,255,255,${1 - u / 0.35})`; g.fillRect(0, 0, 1080, 1920); }
       if (card > 0) return drawOutro(g, card, 'Lilita', tl.asks);

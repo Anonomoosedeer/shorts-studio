@@ -16,9 +16,9 @@ const low = (v) => str(v, 28).toLowerCase().replace(/[^a-z0-9 ]/g, '').trim(), a
 // ---------- what the studio checks by itself, at no cost ----------
 /** Looks at every frame it is given, very small, and remembers what a broken one looks like. "keep" are moments to hold on to, to compare with the finished file. */
 export function meter(keep = []) {
-  const W = 27, H = 48, c = document.createElement('canvas'); c.width = W; c.height = H; const k = c.getContext('2d', { willReadFrequently: true }), rows = [], held = []; let a = null, b = null, next = 0;
+  const W = 27, H = 48, c = document.createElement('canvas'), mid = document.createElement('canvas'); c.width = mid.width = W; c.height = mid.height = H; const k = c.getContext('2d', { willReadFrequently: true }), shrink = mid.getContext('2d', { alpha: false }), rows = [], held = []; let a = null, b = null, next = 0;
   const gap = (x, y) => { let s = 0; for (let i = 0; i < x.length; i++) s += Math.abs(x[i] - y[i]); return s / x.length; };
-  const small = (src) => { k.drawImage(src, 0, 0, W, H); const d = k.getImageData(0, 0, W, H).data, o = new Uint8Array(W * H * 3); for (let i = 0, j = 0; i < d.length; i += 4) { o[j++] = d[i]; o[j++] = d[i + 1]; o[j++] = d[i + 2]; } return o; };
+  const small = (src) => { shrink.drawImage(src, 0, 0, W, H); k.drawImage(mid, 0, 0); /* made small on the graphics chip first, so not every full frame has to come back from it */ const d = k.getImageData(0, 0, W, H).data, o = new Uint8Array(W * H * 3); for (let i = 0, j = 0; i < d.length; i += 4) { o[j++] = d[i]; o[j++] = d[i + 1]; o[j++] = d[i + 2]; } return o; };
   return { rows, held, gap, small,
     see(src, t) { const v = small(src); let m = 0, q = 0; for (const x of v) { m += x; q += x * x; } m /= v.length; rows.push([t, m, Math.sqrt(Math.max(0, q / v.length - m * m)), b ? gap(v, b) : 0, a ? gap(v, a) : 0]); a = b; b = v; if (next < keep.length && t >= keep[next]) { held.push([t, v]); while (next < keep.length && t >= keep[next]) next++; } },
     /** Empty pictures, single frames that don't belong, and pictures that stand still. Cuts and flashes that are meant are left alone. */
@@ -226,7 +226,7 @@ export async function inspect({ ep, engine, time, mix, ask, room, tell, signal, 
   const t0 = Date.now(), rec = { v: 1, at: t0, looks: 0, frames: 0, scanned: 0, problems: [], expect: [], marks: null, summary: '', scenes: [], log: [], why: '' }, log = (text) => rec.log.push(text), check = () => { if (signal?.aborted) throw stopped(); };
   let count = 0; const number = (p) => ({ ...p, id: 'p' + ++count, state: 'open', tries: 0 }), missed = (n) => { rec.missed = n; }, trip = (e) => { rec.why = e?.code === 'rate_limited' ? e.limit?.said || 'The writer is at its limit right now' : e?.code === 'not_granted' ? 'Claude isn\'t allowed on this page yet' : 'The writer couldn\'t be reached'; rec.code = e?.code; };
   const scan = async (e, tl, m, say) => { // every quarter of a second, small: empty pictures, flicker, and where everybody and everything stands
-    const book = stageBook(), c = document.createElement('canvas'); c.width = 270; c.height = 480; const g = c.getContext('2d', { alpha: false }); engine.size(540, 960, false);
+    const book = stageBook(), c = document.createElement('canvas'); c.width = 270; c.height = 480; const g = c.getContext('2d', { alpha: false }); engine.size(270, 480, false);
     for (let t = 0, i = 0; t < tl.total; t += 0.25, i++) { check(); g.setTransform(0.25, 0, 0, 0.25, 0, 0); engine.frame(g, e, tl, t); m?.see(c, t); if (t > COVER && t < tl.outro) book.add(engine.look?.()); if (i % 4 === 0) { say?.(t / tl.total); await pause(); } }
     return staging(e, book); };
   /** The close look at some shots, a few at a time, each question with its own big pictures. */

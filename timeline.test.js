@@ -28,3 +28,7 @@ test('people are only ever avatars: the old built-in figures stay deleted', () =
 test('everything kept for offline use is really there', () => {
   const list = JSON.parse(readFileSync('sw.js', 'utf8').match(/FILES = (\[[^\]]*\])/)[1]); for (const f of list) assert.ok(existsSync(f), f);
 });
+test('the page asks for every module at once, instead of finding them one after the other', () => {
+  const need = new Set(), walk = (f) => { if (need.has(f)) return; need.add(f); for (const [, p] of readFileSync(f, 'utf8').matchAll(/^(?:import|export)\s[^;]*?from\s*'\.\/([^']+)'/gm)) walk((f.startsWith('lib/') ? 'lib/' : '') + p); }; walk('app.js');
+  assert.deepEqual([...readFileSync('index.html', 'utf8').matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]).sort(), [...need].sort());
+});

@@ -16,8 +16,8 @@ function filter(x, lo, hi) { // two gentle passes each way
 const noise = (sec, r = Math.random) => make(sec, () => r() * 2 - 1);
 const env = (x, f) => { for (let i = 0; i < x.length; i++) x[i] *= f(i / SR, i / x.length); return x; };
 const pluckCache = new Map();
-function pluck(m, d = 0.7, bright = 0.8) { const k = [m, d, bright].join(); if (!pluckCache.has(k)) pluckCache.set(k, make(d, (t) => { let s = 0; for (let h = 1; h < 6; h++) s += (Math.sin(TAU * hz(m) * h * t) * Math.exp(-t * (5 + 4 * h)) * bright ** h) / h; return s * Math.min(1, t / 0.003) * Math.min(1, (d - t) / 0.05); })); return pluckCache.get(k); }
-function pad(ms, d, cut) { return filter(make(d, (t) => { let s = 0; for (const m of ms) for (const q of [-0.05, 0.05]) for (let h = 1; h < 4; h++) s += Math.sin(TAU * hz(m + q) * h * t + m) / h; return (s / ms.length) * clamp(Math.min(t / 0.6, (d - t) / 0.7)); }), 0, cut); }
+function pluck(m, d = 0.7, bright = 0.8) { const k = [m, d, bright].join(); if (!pluckCache.has(k)) { const w = TAU * hz(m); pluckCache.set(k, make(d, (t) => { let s = 0; for (let h = 1; h < 6; h++) s += (Math.sin(w * h * t) * Math.exp(-t * (5 + 4 * h)) * bright ** h) / h; return s * Math.min(1, t / 0.003) * Math.min(1, (d - t) / 0.05); })); } return pluckCache.get(k); }
+function sustain(ms, d) { const W = ms.flatMap((m) => [-0.05, 0.05].map((q) => [TAU * hz(m + q), m])); return make(d, (t) => { let s = 0; for (const [w, m] of W) for (let h = 1; h < 4; h++) s += Math.sin(w * h * t + m) / h; return (s / ms.length) * clamp(Math.min(t / 0.6, (d - t) / 0.7)); }); }
 const tone = (f, d, k, vib = 0) => make(d, (t) => Math.sin(TAU * f * t + vib * Math.sin(TAU * 6 * t)) * Math.exp(-t * k) * Math.min(1, t / 0.004));
 
 // a sound that keeps going for as long as a power does: noise that breathes, plus a tone
@@ -68,9 +68,9 @@ const step = () => { const n = filter(noise(0.12), 0, 900); return make(0.12, (t
 // ---------- the band ----------
 const cached = new Map(), once = (k, f) => { if (!cached.has(k)) cached.set(k, f()); return cached.get(k); };
 const LEADS = { // who plays the tune: each video gets its own
-  marimba: (m) => once('ma' + m, () => make(0.6, (t) => (Math.sin(TAU * hz(m) * t) * Math.exp(-t * 7) + 0.4 * Math.sin(TAU * hz(m) * 3.93 * t) * Math.exp(-t * 26)) * Math.min(1, t / 0.002))),
-  keys: (m) => once('ke' + m, () => make(1.1, (t) => Math.sin(TAU * hz(m) * t + 1.5 * Math.exp(-t * 6) * Math.sin(TAU * hz(m) * 2 * t)) * Math.exp(-t * 3.4) * Math.min(1, t / 0.004) * Math.min(1, (1.1 - t) / 0.08))),
-  bells: (m) => once('be' + m, () => make(1.4, (t) => (Math.sin(TAU * hz(m) * t) + 0.35 * Math.sin(TAU * hz(m) * 2.76 * t) * Math.exp(-t * 5)) * Math.exp(-t * 3.6) * 0.8 * Math.min(1, t / 0.002, (1.4 - t) / 0.1))),
+  marimba: (m) => once('ma' + m, () => { const w = TAU * hz(m); return make(0.6, (t) => (Math.sin(w * t) * Math.exp(-t * 7) + 0.4 * Math.sin(w * 3.93 * t) * Math.exp(-t * 26)) * Math.min(1, t / 0.002)); }),
+  keys: (m) => once('ke' + m, () => { const w = TAU * hz(m); return make(1.1, (t) => Math.sin(w * t + 1.5 * Math.exp(-t * 6) * Math.sin(w * 2 * t)) * Math.exp(-t * 3.4) * Math.min(1, t / 0.004) * Math.min(1, (1.1 - t) / 0.08)); }),
+  bells: (m) => once('be' + m, () => { const w = TAU * hz(m); return make(1.4, (t) => (Math.sin(w * t) + 0.35 * Math.sin(w * 2.76 * t) * Math.exp(-t * 5)) * Math.exp(-t * 3.6) * 0.8 * Math.min(1, t / 0.002, (1.4 - t) / 0.1)); }),
   pizz: (m) => pluck(m, 0.42, 0.95), strum: (m) => pluck(m, 0.8, 0.6),
 };
 const DRUM = {
@@ -78,10 +78,11 @@ const DRUM = {
   snap: () => once('snap', () => { const n = filter(noise(0.14), 1300, 4200); return make(0.14, (t, i) => n[i] * 3 * (Math.exp(-t * 60) + 0.5 * Math.exp(-Math.abs(t - 0.012) * 260))); }), snare: () => once('snare', () => { const n = filter(noise(0.2), 1200, 8000); return make(0.2, (t, i) => n[i] * 1.8 * Math.exp(-t * 24) + 0.5 * Math.sin(TAU * 190 * t) * Math.exp(-t * 30)); }),
   swell: () => once('swell', () => { const n = filter(noise(1.1), 2500, 11000); return make(1.1, (t, i) => n[i] * 1.2 * (t / 1.1) ** 3 * Math.min(1, (1.1 - t) / 0.03)); }), crash: () => once('crash', () => { const n = filter(noise(1.8), 3000, 12000); return make(1.8, (t, i) => n[i] * 1.1 * Math.exp(-t * 2.6) * Math.min(1, t / 0.003)); }),
 };
-const brass = (m) => once('br' + m, () => filter(make(0.42, (t) => { let s = 0; for (const q of [-0.07, 0.07]) for (let h = 1; h < 8; h++) s += (Math.sin(TAU * hz(m + q) * h * t) / h) * Math.min(1, t * 30 / h); return Math.tanh(s * 0.9) * Math.min(1, t / 0.012, (0.42 - t) / 0.12) * Math.exp(-t * 2.4); }), 0, 3200));
+const brass = (m) => once('br' + m, () => { const W = [-0.07, 0.07].map((q) => TAU * hz(m + q)); return filter(make(0.42, (t) => { let s = 0; for (const w of W) for (let h = 1; h < 8; h++) s += (Math.sin(w * h * t) / h) * Math.min(1, t * 30 / h); return Math.tanh(s * 0.9) * Math.min(1, t / 0.012, (0.42 - t) / 0.12) * Math.exp(-t * 2.4); }), 0, 3200); });
 const MAJOR = [[[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]], [[0, 4, 7], [5, 9, 12], [-3, 0, 4], [7, 11, 14]], [[0, 4, 7], [7, 11, 14], [-3, 0, 4], [5, 9, 12]], [[0, 4, 7], [4, 7, 11], [5, 9, 12], [7, 11, 14]]], MINOR = [[[0, 3, 7], [-4, 0, 3], [3, 7, 10], [-2, 2, 5]], [[0, 3, 7], [5, 8, 12], [-4, 0, 3], [7, 11, 14]], [[0, 3, 7], [-2, 2, 5], [-4, 0, 3], [-5, -1, 2]]];
 /** The score. Key, chords, tune, groove and lead instrument come from the video's own number, and the band grows with the story. "add" puts a sound in the music. */
 function score(ep, tl, rnd, add) {
+  const pads = new Map(), pad = (ms, d, cut) => { const k = [d, ...ms].join(); if (!pads.has(k)) pads.set(k, sustain(ms, d)); return filter(pads.get(k), 0, cut); }; // the same chords come round again every few bars. Kept for one video only, they are big
   const parts = [], pick = (l) => l[Math.floor(rnd() * l.length)], M = scoreOf(ep), key = Math.floor(rnd() * 7) - 3, major = pick(MAJOR), minor = pick(MINOR), lead = LEADS[pick(['marimba', 'pizz', 'keys', 'strum'])], soft = LEADS[pick(['keys', 'bells'])], groove = Math.floor(rnd() * 3), push = 0.94 + rnd() * 0.12, tune = Array.from({ length: 16 }, (_, i) => (i % 2 && rnd() < 0.6 ? null : i % 8 === 7 ? null : Math.floor(rnd() * 6)));
   M.forEach((m, i) => { if (!i || m !== M[i - 1]) parts.push([m, tl.shots[i].start]); }); const end = tl.total - 0.35;
   parts.forEach(([kind, from], pi) => {
