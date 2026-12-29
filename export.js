@@ -8,7 +8,7 @@ export async function makeVideo({ engine, ep, tl, sound, width, fps = 60, onProg
   if (!(await MB.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: SR, bitrate: 192000 }).catch(() => false))) (await import('./lib/aac-encoder.js')).registerAacEncoder();
   const parts = []; let size = 0; // pieces, not one big buffer: a long video is about 200 MB, and phones run out
   const output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new MB.StreamTarget(new WritableStream({ write({ data, position }) { if (position !== size) throw new Error('The video file came out of order.'); parts.push(data); size += data.byteLength; } })) });
-  const video = new MB.CanvasSource(canvas, { codec: 'avc', bitrate: (width >= 1080 ? 9e6 : 5e6) * (fps > 30 ? 1.5 : 1), keyFrameInterval: 2, latencyMode: 'quality' }), audio = new MB.AudioBufferSource({ codec: 'aac', bitrate: 192000 });
+  const video = new MB.CanvasSource(canvas, { codec: 'avc', bitrate: (width >= 1080 ? 12e6 : 8e6) * (fps > 30 ? 1.5 : 1), keyFrameInterval: 2, latencyMode: 'quality' }), audio = new MB.AudioBufferSource({ codec: 'aac', bitrate: 192000 });
   output.addVideoTrack(video, { frameRate: fps }); output.addAudioTrack(audio); await output.start();
   try {
     const n = Math.floor(tl.total * fps), buf = new AudioBuffer({ length: sound[0].length, numberOfChannels: 2, sampleRate: SR }); buf.copyToChannel(sound[0], 0); buf.copyToChannel(sound[1], 1); await audio.add(buf); audio.close();
