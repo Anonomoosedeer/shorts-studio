@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTimeline, captionChunks, drawCaption } from './timeline.js';
 import { POWERS, timing } from './power-list.js';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 const ep = { show: 'town', cast: [{ id: 'kid', voice: 'man' }], shots: [{ lines: [{ who: 'kid', text: 'I froze, and a bus stopped.' }] }] };
 test('one word at a time shows every spoken word once, exactly while it is said', () => {
@@ -18,4 +19,12 @@ test('a single word lands where it is asked to, not in the corner', () => {
 test('phrases still hold a few words', () => assert.ok(captionChunks(buildTimeline(ep), 11).some((q) => q.words.length > 1)));
 test('every power has all it needs, and lands inside its shot', () => {
   for (const [n, P] of Object.entries(POWERS)) { assert.equal(P.length, 7, n); assert.match(P[1], /^#[0-9a-f]{6}$/, n); const w = timing({ power: n }, 1.7); assert.ok(w.start < 1.7 && w.hit < 1.7, n); }
+});
+test('people are only ever avatars: the old built-in figures stay deleted', () => {
+  const src = Object.fromEntries(readdirSync('.').filter((f) => f.endsWith('.js') && !f.endsWith('.test.js')).map((f) => [f, readFileSync(f, 'utf8')]));
+  assert.ok(!src['rig.js']); for (const [f, s] of Object.entries(src)) assert.doesNotMatch(s, /rig\.js|Standard character/, f);
+  assert.match(src['town.js'], /beastly \? beast\(.*: avatarPerson\(/);
+});
+test('everything kept for offline use is really there', () => {
+  const list = JSON.parse(readFileSync('sw.js', 'utf8').match(/FILES = (\[[^\]]*\])/)[1]); for (const f of list) assert.ok(existsSync(f), f);
 });
