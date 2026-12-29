@@ -1,8 +1,8 @@
 // Reads what Claude sends back. A stray quote, a missing comma or an answer that stops half way no longer costs the whole run.
 const CLOSE = { '{': '}', '[': ']' }, SMART = { '“': '”', '„': '”', '‘': '’' };
 /** Reads one value starting at `i`, forgiving the slips a writer makes. Things left unfinished go in `broken`. */
-function loose(s, i, broken) {
-  let cut = false, fixes = 0; const end = () => i >= s.length;
+function loose(s, i, broken, typo) {
+  let cut = false, fixes = 0, wrong = 0; const end = () => i >= s.length;
   const gap = () => { for (;;) { while (i < s.length && /[\s\u00a0\ufeff]/.test(s[i])) i++; if (s.startsWith('//', i)) { while (i < s.length && s[i] !== '\n') i++; fixes++; } else if (s.startsWith('/*', i)) { const k = s.indexOf('*/', i); i = k < 0 ? s.length : k + 2; fixes++; } else return; } };
   // A quote ends a text only when what follows looks like the next bit of data. Otherwise somebody is speaking inside the text.
   const ends = (k, key) => { let j = k + 1; while (j < s.length && /\s/.test(s[j])) j++; if (j >= s.length) return true; const c = s[j]; if (key) return c === ':'; if (c === '}' || c === ']') return true; if (c === ',') { j++; while (j < s.length && /\s/.test(s[j])) j++; if (j >= s.length) return true; const d = s[j]; return d === '{' || d === '[' || d === '}' || d === ']' || /[-\d]/.test(d) || /^(true|false|null)\b/.test(s.slice(j, j + 6)) || ((d === '"' || SMART[d]) && (up !== '{' || /^["“„][^"“”\n]{1,60}["”]\s*:/.test(s.slice(j, j + 70)))) || (up === '{' && /^[A-Za-z_]\w*\s*:/.test(s.slice(j, j + 40))); } return s.slice(k + 1, j).includes('\n') ? c === '"' : up === '{' && c === '"' && /^"[A-Za-z_][\w ]{0,30}"\s*:/.test(s.slice(j, j + 40)); };
@@ -11,18 +11,18 @@ function loose(s, i, broken) {
   const word = () => { const m = /^[^\s,:{}[\]"]+/.exec(s.slice(i, i + 400)); if (!m) { i++; fixes++; return null; } const w = m[0]; i += w.length; if (end() && !/^(true|false|null)$/.test(w)) cut = true; if (w === 'true') return true; if (w === 'false') return false; if (w === 'null') return null; fixes++; if (/^(undefined|NaN|None|\.{3}|…)$/.test(w)) return undefined; const n = Number(w.replace(/^\+/, '')); if (Number.isFinite(n)) { if (/^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$/.test(w)) fixes--; return n; } if (/^True$/.test(w)) return true; if (/^False$/.test(w)) return false; return w.replace(/^'|'$/g, ''); };
   const value = (depth) => { gap(); if (end()) { cut = true; return undefined; } const c = s[i]; if (c === '"' || SMART[c]) return text(false); if (c !== '{' && c !== '[') return word(); if (depth > 60) { i = s.length; cut = true; return undefined; }
     const list = c === '[', out = list ? [] : {}, before = up; up = c; i++;
-    for (;;) { gap(); if (end()) { cut = true; break; } const d = s[i]; if (d === CLOSE[c]) { i++; break; } if (d === '}' || d === ']') { fixes++; if (before === (d === '}' ? '{' : '[')) break; i++; continue; } if (d === ',') { i++; gap(); if (s[i] === '}' || s[i] === ']') fixes++; continue; }
+    for (;;) { gap(); if (end()) { cut = true; break; } const d = s[i]; if (d === CLOSE[c]) { i++; break; } if (d === '}' || d === ']') { fixes++; wrong++; if (typo) { i++; break; } if (before === (d === '}' ? '{' : '[')) break; i++; continue; } if (d === ',') { i++; gap(); if (s[i] === '}' || s[i] === ']') fixes++; continue; }
       if (list) { const v = value(depth + 1); if (v !== undefined && !(cut && typeof v !== 'object')) out.push(v); }
       else { let k; if (d === '"' || SMART[d]) k = text(true); else { const m = /^[^\s:,{}[\]"]+/.exec(s.slice(i, i + 80)); if (!m) { i++; fixes++; continue; } k = m[0].replace(/^'|'$/g, ''); i += m[0].length; fixes++; } if (cut) break; gap(); if (end()) { cut = true; break; } if (s[i] !== ':') { fixes++; continue; } i++; const v = value(depth + 1); if (v !== undefined && !(cut && typeof v !== 'object')) Object.defineProperty(out, k, { value: v, enumerable: true, configurable: true, writable: true }); }
       if (cut) break; }
     if (cut) broken.add(out); up = before; return out; };
-  const v = value(0); return { value: v, i, cut, fixes };
+  const v = value(0); return { value: v, i, cut, fixes, wrong };
 }
 /** Finds the answer in a reply. Gives { value, cut, broken } or null when there is no data in it at all. */
 export function readAnswer(raw) {
   const s = String(raw ?? ''); if (!s.trim()) return null; const strict = (t) => { try { const v = JSON.parse(t); return v && typeof v === 'object' ? { value: v, cut: false, broken: new WeakSet() } : null; } catch { return null; } };
   const whole = strict(s) || strict(/```(?:json)?\s*\n([\s\S]*?)\n\s*```/.exec(s)?.[1] ?? ''); if (whole) return whole;
-  const found = []; for (let i = 0, tries = 0; i < s.length && tries < 60; i++) { if (s[i] !== '{' && s[i] !== '[') continue; tries++; const broken = new WeakSet(), r = loose(s, i, broken), v = r.value, n = v && typeof v === 'object' ? (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object').length : Object.keys(v).length) : 0; if (!n) continue; found.push({ value: v, cut: r.cut, broken, size: r.i - i }); i = Math.max(i, r.i - 1); }
+  const found = []; for (let i = 0, tries = 0; i < s.length && tries < 60; i++) { if (s[i] !== '{' && s[i] !== '[') continue; tries++; let broken = new WeakSet(), r = loose(s, i, broken); if (r.wrong) { /* a } where a ] belongs is either a slip of one letter or a ] that was forgotten: whichever reading gets further is the right one */ const other = new WeakSet(), q = loose(s, i, other, true); if (!q.cut && (r.cut || q.i > r.i)) { r = q; broken = other; } } const v = r.value, n = v && typeof v === 'object' ? (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object').length : Object.keys(v).length) : 0; if (!n) continue; found.push({ value: v, cut: r.cut, broken, size: r.i - i }); i = Math.max(i, r.i - 1); }
   if (!found.length) return null; const most = Math.max(...found.map((f) => f.size)), big = found.filter((f) => f.size >= most * 0.6), done = big.filter((f) => !f.cut); return (done.length ? done : big).at(-1);
 }
 /** Only the finished things in a list, or in a set of named things. */

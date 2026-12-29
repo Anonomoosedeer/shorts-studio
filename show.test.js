@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { showIt, putOf, unshown, dropAt, smashAt } from './show.js'; import { STARTERS } from './starters.js';
+import { showIt, putOf, unshown, boardOf, inHand, dropAt, smashAt } from './show.js'; import { STARTERS } from './starters.js';
 const CAST = [{ id: 'milo', name: 'Milo' }, { id: 'dad', name: 'Dad' }, { id: 'mom', name: 'Mom' }, { id: 'pickle', name: 'Pickle', kind: 'dog' }];
 const story = (...shots) => ({ show: 'town', cast: CAST, shots: shots.map((s) => ({ place: 'bedroom', camera: 'mid', actors: [{ who: 'milo', spot: 'center', do: 'stand', mood: 'happy' }], props: [], ...s, lines: s.say ? [{ who: 'milo', text: s.say }] : [] })) });
 const prop = (s, thing) => (s.props || []).find((p) => p.thing === thing);
@@ -22,3 +22,9 @@ test('only real places to put things are read', () => { assert.deepEqual(putOf('
 test('it hits the floor inside even a very short shot', () => { for (const d of [0.9, 1.5, 4]) { assert.ok(dropAt(d) < smashAt(d)); assert.ok(smashAt(d) < d); } });
 test('a line that names something missing is reported', () => assert.deepEqual(unshown(story({ say: 'Look at that teapot.' }))[0].words, ['teapot']));
 test('what is wished for only arrives when the line says so', () => { const e = showIt(story({ say: 'Milo wished for a tiger cub. Poof.', actors: [{ who: 'milo', do: 'sleep' }], props: [{ thing: 'tiger', by: 'milo' }] })), p = prop(e.shots[0], 'tiger'); assert.equal(p.act, 'appear'); assert.equal(p.put, 'on bed'); assert.ok(!p.by); });
+
+test('the blackboard is about the lesson in the story', () => { assert.equal(boardOf(story({ place: 'classroom', say: 'On Thursday, I had a math test.' }, { place: 'classroom', say: 'Nobody spoke.' })), 'math'); assert.equal(boardOf(story({ place: 'classroom', say: 'Our teacher has secret hands.' })), ''); });
+test('a sheet of paper is held, and only flies when the words say so', () => {
+  const e = showIt(story({ place: 'kitchen', say: 'Then I found an old receipt.', actors: [{ who: 'milo', do: 'peek' }], props: [{ thing: 'receipt', at: 'right', act: 'float', size: 'big' }] })); assert.equal(prop(e.shots[0], 'receipt').by, 'milo'); assert.equal(prop(e.shots[0], 'receipt').act, undefined); assert.equal(e.shots[0].actors[0].do, 'hold up');
+  const f = showIt(story({ say: 'The letter flew away.', props: [{ thing: 'letter', at: 'right', act: 'float' }] })); assert.equal(prop(f.shots[0], 'letter').act, 'float'); const g = { cast: CAST, show: 'town' }; assert.equal(inHand({ actors: [], props: [{ thing: 'paper', at: 'right' }] }, g).props[0].by, undefined);
+});

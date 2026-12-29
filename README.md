@@ -20,7 +20,7 @@ Press *New video*, open *Turn on the writer* and paste a free Google Gemini key 
 
 - Stories and avatars are kept on the device. *Move everything to another device* on the first page saves them in one file. Narrations you added yourself are not in that file: add them again there.
 - The first video downloads the voices (74 MB). After that it works offline.
-- Every video is checked before you get it: the frames, the sound, and whether people and things can be seen and are really held. With the writer on, every shot is also looked at closely by somebody who isn't told the plan, then the video is scored on 11 points, repaired and looked at again. That takes several questions to the writer for each video.
+- Every video is checked before you get it: the frames, the sound, and whether people and things can be seen and are really held. With the writer on, every shot is also looked at closely by somebody who isn't told the plan, then the video is scored on 11 points. Below 7, or with a mistake a viewer would notice, the weak shots are rebuilt and looked at again, up to three times, and the best version is kept. The score is never lifted: a video that still isn't good enough says so. That takes 5 to 20 questions to the writer for each video.
 - *Words on screen*, next to the thumbnail, picks one big word at a time, phrases with a title, or no words. New stories normally get one big word at a time.
 - Every video ends on a 3-second card asking people to like, subscribe and comment, and the storyteller says it out loud.
 - Making MP4 files needs Safari 16.4 or newer, Chrome or Edge.
