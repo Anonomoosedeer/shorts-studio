@@ -1,0 +1,21 @@
+// Run with: node --test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildTimeline, captionChunks, drawCaption } from './timeline.js';
+import { POWERS, timing } from './power-list.js';
+
+const ep = { show: 'town', cast: [{ id: 'kid', voice: 'man' }], shots: [{ lines: [{ who: 'kid', text: 'I froze, and a bus stopped.' }] }] };
+test('one word at a time shows every spoken word once, exactly while it is said', () => {
+  const tl = buildTimeline(ep), said = tl.lines.flatMap((l) => l.words), c = captionChunks(tl, 0);
+  assert.deepEqual(c.map((q) => q.words.map((w) => w[0]).join(' ')), said.map((w) => w[0]));
+  c.forEach((q, i) => { assert.ok(Math.abs(q.a - said[i][1]) <= 0.05, 'starts on its word'); assert.ok(q.b > said[i][1], 'stays while it is said'); if (c[i + 1]) assert.ok(q.b <= c[i + 1].a + 1e-9, 'never two at once'); });
+});
+test('a single word lands where it is asked to, not in the corner', () => {
+  const calls = [], g = new Proxy({ measureText: () => ({ width: 90 }) }, { get: (o, k) => o[k] ?? ((...a) => calls.push([k, ...a])), set: () => true }), c = captionChunks(buildTimeline(ep), 0);
+  drawCaption(g, c, c[1].words[0][1] + 0.05, { x: 510, y: 1245, size: 168, font: 'x', on: '#fff', stroke: '#000', upper: true, one: true });
+  assert.deepEqual(calls.find((q) => q[0] === 'translate'), ['translate', 510, 1245]); assert.equal(calls.filter((q) => q[0] === 'save').length, calls.filter((q) => q[0] === 'restore').length); assert.equal(calls.find((q) => q[0] === 'fillText')[1], 'FROZE');
+});
+test('phrases still hold a few words', () => assert.ok(captionChunks(buildTimeline(ep), 11).some((q) => q.words.length > 1)));
+test('every power has all it needs, and lands inside its shot', () => {
+  for (const [n, P] of Object.entries(POWERS)) { assert.equal(P.length, 7, n); assert.match(P[1], /^#[0-9a-f]{6}$/, n); const w = timing({ power: n }, 1.7); assert.ok(w.start < 1.7 && w.hit < 1.7, n); }
+});
