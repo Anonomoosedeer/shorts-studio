@@ -268,7 +268,7 @@ function full(c) { const s = { ...DEF, ...c, extras: c.extras || [] }; if (c.arm
 // ---------- the ready ones ----------
 const four = (o) => ({ body: 'four legs', skin: 'fur', ...o }), two = (o) => ({ body: 'two legs', ...o }), bird = (o) => ({ body: 'bird', ...o });
 export const ZOO = {
-  dog: four({ about: 'friendly brown dog', tall: 1.15, color: '#c98a4b', belly: '#f0d7ae', muzzle: '#f0d7ae', snout: 0.42, ears: 'floppy', earColor: '#7a4a26', tail: 'long', tailLong: 0.62, mouth: 'normal', extras: ['collar'], accent: '#e5333d', eye: 'dots', eyeSize: 1.1, legs: 0.85 }),
+  dog: four({ about: 'friendly brown dog', tall: 1.15, color: '#c98a4b', belly: '#f0d7ae', muzzle: '#f0d7ae', snout: 0.42, ears: 'floppy', earColor: '#7a4a26', tail: 'long', tailLong: 0.62, mouth: 'normal', extras: ['collar'], accent: '#e5333d', eye: 'big', eyeColor: '#6b3f1d', eyeSize: 1.02, legs: 0.85 }),
   puppy: four({ about: 'small spotted puppy', tall: 0.8, color: '#fbf5ea', color2: '#4a342a', pattern: 'patches', snout: 0.3, head: 1.35, ears: 'floppy', earColor: '#4a342a', tail: 'short', legs: 0.6, eye: 'dots', eyeSize: 1.25, extras: ['collar'], accent: '#3f86e0' }),
   cat: four({ about: 'grey cat', tall: 0.95, color: '#8b8d9a', color2: '#5a5c69', pattern: 'stripes', belly: '#e9e7ea', muzzle: '#f1eff1', snout: 0.16, chunk: 0.78, ears: 'pointy', tail: 'long', eye: 'slit', eyeColor: '#b9dc4a', eyeSize: 1.15, legs: 0.85, extras: ['whiskers'] }),
   fox: four({ about: 'orange fox', tall: 1.0, color: '#e8742a', belly: '#fdf6e8', muzzle: '#fdf6e8', limbs: '#3a2a2a', shape: 'pointed', snout: 0.55, chunk: 0.76, ears: 'pointy', earColor: '#3a2a2a', tail: 'bushy', tipColor: '#fdf6e8', eye: 'slit', eyeColor: '#f0b42e' }),
