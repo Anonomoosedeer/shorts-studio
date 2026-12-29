@@ -1,14 +1,14 @@
 // Lets anyone in an episode wear one of the person's own avatars. An avatar answers to the same calls
 // as the creatures, so shots, props, moods and talking all work on it unchanged.
 import { T } from './world.js';
-import { bounds, faceNormal } from './avatar-import.js';
+import { bounds, faceNormal, empty } from './avatar-import.js';
 import { hero, roundEdges } from './hero.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (a, b, v) => { const p = clamp((v - a) / (b - a)); return p * p * (3 - 2 * p); };
 const HALF = 0.5; // the studio's people have legs 1 unit long; R6 legs are 2 studs
 const ready = new Map(); let set = null; // filled by cast.js: id -> { sorted, face, cover, art, rev }
 export const wardrobe = { put(id, v) { ready.set(id, v); }, drop(id) { ready.delete(id); }, has: (id) => ready.has(id), get: (id) => ready.get(id), ids: () => [...ready.entries()].sort((a, b) => (a[1].odd ? 1 : 0) - (b[1].odd ? 1 : 0) || (a[1].made || 0) - (b[1].made || 0)).map((e) => e[0]), putSet(v) { set = v; }, set: () => set };
-Object.assign(wardrobe, { want: () => {}, roster: () => [], playing: (ep) => new Map(ep.cast.map((c) => [c.id, c.avatar])) }); // cast.js fills these in: want(id) loads somebody who is needed, roster() is everybody there is, playing(ep) says which avatar plays each person
+Object.assign(wardrobe, { want: () => {}, roster: () => [], faded: () => {}, playing: (ep) => new Map(ep.cast.map((c) => [c.id, c.avatar])) }); // cast.js fills these in: want(id) loads somebody who is needed, roster() is everybody there is, playing(ep) says which avatar plays each person
 const lot = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822519); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 export const chance = lot;
 /** Who stands around in the back. Every video gets its own mix, always the same one for that video. Nobody from the cast, never the main character, no pirates. */
@@ -24,7 +24,7 @@ function material(p, tone) {
   let map = null, cut = false;
   if (p.canvas) {
     let c = p.canvas; const px = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data; let clear = 0; for (let i = 3; i < px.length; i += 16) if (px[i] < 128) clear++;
-    if (clear) { if (p.body) { const f = document.createElement('canvas'); f.width = c.width; f.height = c.height; const g = f.getContext('2d'); g.fillStyle = css(p.color); g.fillRect(0, 0, f.width, f.height); g.drawImage(c, 0, 0); c = f; } else cut = true; }
+    if (clear) { if (p.body) { const f = document.createElement('canvas'); f.width = c.width; f.height = c.height; const g = f.getContext('2d', { willReadFrequently: true }); g.fillStyle = css(p.color); g.fillRect(0, 0, f.width, f.height); g.drawImage(c, 0, 0); c = f; } else cut = true; }
     map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.flipY = p.flipY; map.wrapS = map.wrapT = T.RepeatWrapping; map.anisotropy = 4;
   }
   const m = new T.MeshStandardMaterial({ map, roughness: map || p.body ? 0.62 : /cloth/.test(p.name) ? 0.92 : 0.36, side: p.body ? T.FrontSide : T.DoubleSide }); if (!map) m.color.setRGB(...p.color, T.SRGBColorSpace);
@@ -105,9 +105,11 @@ function pickArt(art, f) { const mood = f.mouth === 'teeth' && (f.brow || 0) < 0
 
 /** L is the look the episode gives this person; only its size is used. */
 // Somebody whose avatar is still on its way: the same joints with nothing on them, so nothing is drawn.
+/** Has the device wiped this avatar's pictures since they were loaded? Drawn like that it would be white and bald. */
+export const washedOut = (a) => [...new Set(a.sorted.pieces.map((p) => p.canvas))].some((c) => c?.good && empty(c));
 const NOBODY = { sorted: { pieces: [], body: { hip: 2, neck: 4, side: 1, shoulder: 3.5 } }, face: 'own' };
 export function avatarPerson(id, L) {
-  const a = ready.get(id) || NOBODY, { pieces, body } = a.sorted, root = new T.Group(), hips = new T.Group(), torso = new T.Group(), neck = new T.Group(), head = new T.Group(), S = body.shoulder ?? body.neck - 0.5, side = body.side;
+  const kept = ready.get(id), lost = kept && washedOut(kept); if (lost) wardrobe.faded(id); const a = (!lost && kept) || NOBODY, { pieces, body } = a.sorted, root = Object.assign(new T.Group(), { ownPictures: true }), hips = new T.Group(), torso = new T.Group(), neck = new T.Group(), head = new T.Group(), S = body.shoulder ?? body.neck - 0.5, side = body.side;
   const legUp = body.hip * HALF, neckUp = (body.neck - body.hip) * HALF; root.add(hips); hips.position.y = legUp; hips.add(torso); neck.position.y = neckUp; torso.add(neck); neck.add(head);
   const limb = (parent, x, y) => { const g = new T.Group(); g.position.set(x * HALF, y * HALF, 0); parent.add(g); return g; };
   // Index 0 is on -x and 1 on +x. The avatar faces +z, so -x is its right side.

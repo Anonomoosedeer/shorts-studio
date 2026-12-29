@@ -83,12 +83,18 @@ export async function parseShape(bytes) {
   }) };
 }
 
+// A phone short of memory can wipe a picture without a word. An avatar's picture is never all clear, so an empty one was lost.
+// "willReadFrequently" keeps it in ordinary memory, which is not cleared when the graphics chip starts over.
+export const pen = c => { const g = c.getContext('2d', { willReadFrequently: true }); if (!g) throw new Error('This device is short of memory. Close other apps, then reload the page.'); return g; };
+export const empty = c => { if (!c.width || !c.height) return true; const g = pen(c); for (let i = 0; i < 25; i++) if (g.getImageData(((i % 5) + 0.5) / 5 * c.width | 0, ((i / 5 | 0) + 0.5) / 5 * c.height | 0, 1, 1).data[3]) return false; return true; };
 async function bitmap(bytes, name) {
   const blob = new Blob([bytes], { type: MIME[ext(name)] || 'image/png' });
   const img = new Image(); img.src = URL.createObjectURL(blob);
   try { await img.decode(); } catch { throw new Error(`The picture ${name} could not be read.`); }
   const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
-  c.getContext('2d').drawImage(img, 0, 0); URL.revokeObjectURL(img.src); return c;
+  const g = pen(c), solid = /^jpe?g$/.test(ext(name)); g.drawImage(img, 0, 0);
+  for (let i = 0; solid && i < 3 && empty(c); i++) { await new Promise(ok => setTimeout(ok, 150)); g.drawImage(img, 0, 0); }
+  URL.revokeObjectURL(img.src); c.good = !empty(c); if (solid && !c.good) throw new Error(`The picture ${name} came out empty. Reload the page to try again.`); return c;
 }
 
 /** Files -> plain chunks {name, pos, uv, nor, vid, color, canvas, opacity} plus warnings. */
@@ -128,7 +134,7 @@ export async function readModel(files) {
     const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, n = g.index ? g.index.count : P.count, a = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
     const c = { name: o.name || o.parent?.name || 'part', pos: [], uv: [], nor: [], vid: [], flipY: false };
     const M = o.material, img = M.map?.image; c.color = M.color ? M.color.clone().convertLinearToSRGB().toArray() : [1, 1, 1]; c.opacity = M.transparent ? M.opacity : 1; c.canvas = null;
-    if (img) { c.canvas = document.createElement('canvas'); c.canvas.width = img.width; c.canvas.height = img.height; c.canvas.getContext('2d').drawImage(img, 0, 0); }
+    if (img) { c.canvas = document.createElement('canvas'); c.canvas.width = img.width; c.canvas.height = img.height; pen(c.canvas).drawImage(img, 0, 0); }
     for (let i = 0; i < n; i++) {
       const k = g.index ? g.index.getX(i) : i; a.fromBufferAttribute(P, k);
       if (o.isSkinnedMesh) o.applyBoneTransform(k, a); a.applyMatrix4(o.matrixWorld);
