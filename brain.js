@@ -23,8 +23,8 @@ async function googleTrouble(r) {
   return r.status >= 500 ? Object.assign(fail(r.status === 503 ? 'rate_limited' : 'upstream_error', m), { why: 'busy', wait: 8000 }) : fail('', 'Google said: ' + m);
 }
 const nap = (ms, signal) => new Promise((ok, no) => { const stop = () => { clearTimeout(t); no(fail('cancelled', 'Stopped')); }, t = setTimeout(() => { signal?.removeEventListener('abort', stop); ok(); }, ms); if (signal?.aborted) return stop(); signal?.addEventListener('abort', stop, { once: true }); });
-// The free tier only takes a few questions a minute, so at most two are out at the same time and the rest stand in line.
-let out = 0; const queue = [], turn = async () => { if (out >= 2) await new Promise((ok) => queue.push(ok)); else out++; }, next = () => { const q = queue.shift(); if (q) q(); else out--; };
+// Four questions may be out at the same time and the rest stand in line. The free tier only takes a few a minute: once Google says so, it's two from then on.
+let out = 0, most = 4; const queue = [], turn = async () => { if (out >= most) await new Promise((ok) => queue.push(ok)); else out++; }, next = () => { out--; while (out < most && queue.length) { out++; queue.shift()(); } };
 // A model that is used up or overloaded is left alone for a while, and the next free one takes over. Never one that costs money.
 // Each counts by itself. In December 2026 a free key got about 20 questions a day on each Flash model and 500 on each Flash-Lite, and one
 // video takes a dozen or more. So the Lite ones come last: they write a little plainer, but they are what keeps a video from stopping half way.
@@ -35,35 +35,36 @@ const newDay = () => { const [h, m, s] = new Date().toLocaleTimeString('en-GB', 
 const SAID = { day: 'Today\'s Gemini questions are used up', minute: 'Google only takes a few questions a minute', busy: 'Google\'s servers are overloaded, which has nothing to do with your key' };
 /** No model is left. Says why, and when the first one is back. */
 const noneLeft = () => { const { why, until } = usable().map((id) => away.get(id)).sort((a, b) => a.until - b.until)[0]; return Object.assign(fail('rate_limited', SAID[why]), { limit: { said: SAID[why], until } }); };
-const QUIET = 100000; // a connection with nothing on it for this long is dead
+const QUIET = 100000, FIRST = (id) => (/lite/.test(id) ? 20000 : 45000); // a connection with nothing on it for this long is dead. An answer mostly starts within seconds, so one that never starts is given up sooner. The bigger models can stand in line for a while
 /** Asks once. Gives back the text and why it ended. */
 async function askOnce(id, level, prompt, { signal, onText, onState, images = [], webSearch }) {
-  const mine = new AbortController(), stop = () => mine.abort(); let timer, quiet = false, text = ''; const heard = (more = 0) => { clearTimeout(timer); timer = setTimeout(() => { quiet = true; stop(); }, QUIET + more); };
+  const mine = new AbortController(), stop = () => mine.abort(); let timer, quiet = false, begun = false, text = ''; const heard = (ms = QUIET) => { clearTimeout(timer); timer = setTimeout(() => { quiet = true; stop(); }, ms); };
   if (signal?.aborted) throw fail('cancelled', 'Stopped'); signal?.addEventListener('abort', stop, { once: true });
   // The thoughts are asked for only because they keep the connection busy: phones cut one that is silent for a minute.
   const body = JSON.stringify({ contents: [{ role: 'user', parts: [...images.map(({ type, data }) => ({ inlineData: { mimeType: type, data }, ...(type.startsWith('video/') ? { mediaProcessing: 'STATIC', videoMetadata: { fps: 3 } } : {}) })), { text: prompt }] }], generationConfig: { maxOutputTokens: 65536, thinkingConfig: { thinkingLevel: level, includeThoughts: true }, ...(webSearch ? {} : { responseMimeType: 'application/json' }) }, ...(webSearch ? { tools: [{ google_search: {} }] } : {}) });
-  heard(body.length / 100); // nothing comes back while a video is still on its way up, so a slow connection gets a second for every 100 KB
+  heard(FIRST(id) + body.length / 100); // nothing comes back while a video is still on its way up, so a slow connection gets a second for every 100 KB
   try {
-    const r = await google(`models/${id}:streamGenerateContent?alt=sse`, read(KEY), { method: 'POST', body, signal: mine.signal }); if (!r.ok) throw await googleTrouble(r); heard();
+    const r = await google(`models/${id}:streamGenerateContent?alt=sse`, read(KEY), { method: 'POST', body, signal: mine.signal }); begun = true; if (!r.ok) throw await googleTrouble(r); heard();
     let rest = '', why = '', blocked = false; const line = (l) => { if (!l.startsWith('data:')) return; let d; try { d = JSON.parse(l.slice(5)); } catch { return; } if (d.error) throw fail('upstream_error', d.error.message); if (d.promptFeedback?.blockReason) blocked = true; const c = d.candidates?.[0]; why = c?.finishReason || why; for (const p of c?.content?.parts || []) if (p.thought) onState?.('thinking'); else if (p.text) { text += p.text; onText?.({ text }); } };
     const bytes = r.body.getReader(), dec = new TextDecoder(); for (;;) { const { done, value } = await bytes.read(); heard(); rest += done ? dec.decode() : dec.decode(value, { stream: true }); const all = rest.split(/\r?\n/); rest = done ? '' : all.pop(); all.forEach(line); if (done) break; }
     if (blocked || /SAFETY|PROHIBITED|BLOCKLIST|RECITATION|SPII/.test(why)) throw fail('refused', 'Refused'); if (!why) throw fail('upstream_error', 'The answer broke off.'); return { text, why };
   } catch (e) {
-    if (signal?.aborted) throw fail('cancelled', 'Stopped', text); if (quiet) throw fail('upstream_error', 'Google went quiet.', text);
+    if (signal?.aborted) throw fail('cancelled', 'Stopped', text); if (quiet && !begun) throw Object.assign(fail('rate_limited', 'Google didn\'t answer.'), { why: 'busy', wait: 0, silent: true }); if (quiet) throw fail('upstream_error', 'Google went quiet.', text);
     if (typeof e?.code === 'string') throw Object.assign(e, text ? { text } : {}); throw fail('upstream_error', e?.message, text);
   } finally { clearTimeout(timer); signal?.removeEventListener('abort', stop); }
 }
 async function askGemini(prompt, o) {
-  await turn(); let less = 0, waits = 0; try {
+  await turn(); let less = 0, waits = 0, busy = 0; try {
     for (;;) {
       const id = pickModel(); let e, got; if (!id) throw noneLeft();
       try { got = await askOnce(id, effort(o, less), prompt, o); } catch (x) { e = x; }
       if (got && (got.text.trim() && (got.why !== 'MAX_TOKENS' || o.partial) || less > 1)) return got.text;
       if (e) {
         if (e.wait === undefined && e.code !== 'upstream_error') throw e; // stopped, refused, a bad key: asking again changes nothing
-        if (e.code === 'rate_limited') { // a short wait is worth it once, and after that another free model is quicker
-          if (e.wait && e.wait < 90000 && waits++ < 1) { o.onState?.('waiting for Google'); await nap(e.wait, o.signal); continue; }
-          away.set(id, { why: e.why, until: e.why === 'day' ? newDay() : Date.now() + (e.why === 'busy' ? 5 : 1) * 6e4 }); waits = 0; continue;
+        if (e.code === 'rate_limited') { if (e.why === 'minute') most = 2; // a short wait is worth it once, and after that another free model is quicker
+          if (e.why === 'busy' && busy < 3) { o.onState?.('Google is busy, trying again'); if (e.silent) busy = 3; else await nap(2000 * 2 ** busy++, o.signal); continue; } // mostly over in seconds, and a weaker model writes worse
+          if (e.why !== 'busy' && e.wait && e.wait < 90000 && waits++ < 1) { o.onState?.('waiting for Google'); await nap(e.wait, o.signal); continue; }
+          away.set(id, { why: e.why, until: e.why === 'day' ? newDay() : Date.now() + 6e4 }); waits = busy = 0; continue;
         }
         if (less > 1 || (e.text && o.partial)) throw e; await nap(e.wait || 1500, o.signal);
       }
