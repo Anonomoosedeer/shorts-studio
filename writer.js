@@ -392,11 +392,11 @@ ${lines.map((l, i) => i + 1 + '. ' + l.text).join('\n')}
 
 Reply with only this JSON: {"guesses": ["...", "...", "..."], "leaves": line number or 0, "why": "one short sentence"}`;
 /** Two finished versions, side by side. The judge doesn't know which one the writer liked better. */
-export const judgePrompt = (stories, guesses, cuts, len) => `You choose which of two stories gets made into a ${SIZES[len].secs} second Short. Thousands of strangers will see it. You didn't write either of them.
+export const judgePrompt = (stories, guesses, cuts, len, heard = []) => `You choose which of two stories gets made into a ${SIZES[len].secs} second Short. Thousands of strangers will see it. You didn't write either of them.
 
 ${stories.map((s, k) => `=== STORY ${k} ===
 ${s.script.map((l, i) => i + 1 + '. ' + l.text).join('\n')}
-A test viewer heard only the first ${cuts[k]} lines and guessed the ending: ${JSON.stringify(arr(guesses[k]?.guesses).slice(0, 3))}${+guesses[k]?.leaves ? ` They would have left at line ${num(guesses[k].leaves, 1, 200, 1)}: ${str(guesses[k].why, 200)}` : ' They would have kept watching.'}`).join('\n\n')}
+A test viewer heard only the first ${cuts[k]} lines and guessed the ending: ${JSON.stringify(arr(guesses[k]?.guesses).slice(0, 3))}${+guesses[k]?.leaves ? ` They would have left at line ${num(guesses[k].leaves, 1, 200, 1)}: ${str(guesses[k].why, 200)}` : ' They would have kept watching.'}${heard[k]?.length ? `\nSomebody who heard all of it said:\n${heard[k].slice(0, 8).map((f) => '- ' + f.text).join('\n')}` : ''}`).join('\n\n')}
 
 Compare them on this, most important first:
 0. Which one makes complete sense, heard once, by a ten year old? Every line follows from the one before, and you always know who, where and why. A story that jumps, hints or sounds like a list of tiny sentences can't win against one that flows.
@@ -453,7 +453,7 @@ ${SAFE}
 
 Reply with only this JSON: {"stories": [three of ${spineShape(isDeep(len))}], "best": the number of the best one, 0, 1 or 2, "second": the number of the next best}`;
 /** The two best stories, best first. */
-export const pickSpines = (a) => { const good = (x) => x?.rule && x?.twist, s = arr(a?.stories), order = [s[a?.best], s[a?.second], ...s].filter(good); return (order.length ? [...new Set(order)] : good(a) ? [a] : []).slice(0, 2); };
+export const pickSpines = (a) => { const good = (x) => x?.rule && x?.turn, s = arr(a?.stories), order = [s[a?.best], s[a?.second], ...s].filter(good); return (order.length ? [...new Set(order)] : good(a) ? [a] : []).slice(0, 2); };
 // The craft, for the size of the story.
 const craft = (len) => { const d = isDeep(len); return [HEART(d), VOICE(d), TRUE_RULE(d), BEATS(d)].join('\n\n'); };
 /** Step 2: write it. */
@@ -515,7 +515,7 @@ Reply with only this JSON: {"changes": [{"line": the number of the line you repl
 "lines" holds one new line, two or three when one has to be split or a step was missing, or none to cut the line.`;
 /** Puts the changed lines in. "from" says which old line every new line came from, so work done on the old ones still fits. */
 export function patched(story, a) {
-  const by = new Map(); for (const c of arr(a?.changes)) { const n = +c?.line - 1; if (!story.script[n] || !Array.isArray(c.lines) || by.has(n)) continue; const now = c.lines.filter((l) => str(l?.text, 260)).slice(0, 3); if (now.length || !c.lines.length) by.set(n, now); }
+  const by = new Map(); for (const c of arr(a?.changes)) { const n = +c?.line - 1; if (!story.script[n] || !Array.isArray(c.lines) || by.has(n)) continue; const now = c.lines.filter((l) => str(l?.text, 260) && !story.script.some((x, i) => i !== n && x.text === str(l.text, 260))).slice(0, 3); if (now.length || !c.lines.length) by.set(n, now); }
   const ids = arr(story.cast).map((c) => c.id), last = story.script.length - 1, script = [], from = [];
   story.script.forEach((l, i) => { const now = by.get(i); if (!now || (!now.length && (i === 0 || i === last))) { script.push(l); from.push(i); return; } for (const x of now) { script.push({ ...l, ...(ids.includes(x.who) ? { who: x.who } : {}), text: str(x.text, 260), ...(x.see ? { see: str(x.see, 160) } : {}) }); from.push(i); } });
   const to = (n) => { const i = from.findIndex((x) => x >= n - 1); return i < 0 ? n : i + 1; }, m = story.mystery;
