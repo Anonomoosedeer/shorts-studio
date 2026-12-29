@@ -591,6 +591,17 @@ function keyBox(told = '', bad) {
     h('p', { class: 'note', text: 'You only do this once: the studio remembers the key. When your device offers to save it as a password, say yes. If the browser ever clears this page, tap the box and it fills the key in for you.' }), h('p', { class: 'note', text: 'The key only goes to Google. It is not in your backups. Don\'t put it in on a device you share.' })));
 }
 
+// ---------- new versions ----------
+/** Says when a new version is being fetched and when it can be loaded. An app on the Home Screen often isn't started again but woken up, so it looks then too. */
+function keepNew() {
+  const sw = navigator.serviceWorker, box = $('update'), tell = (t, done) => { box.hidden = !t; box.firstChild.textContent = t; box.lastChild.hidden = !done; }; box.lastChild.onclick = () => location.reload();
+  if (sw.controller) sw.addEventListener('controllerchange', () => tell('The new version is ready.', true));
+  sw.register('sw.js').then((r) => {
+    const look = () => { const w = r.installing; if (!w || !sw.controller) return; tell('Getting a new version. Keep the app open.'); w.addEventListener('statechange', () => { if (w.state === 'redundant' && box.lastChild.hidden) tell(''); }); };
+    look(); r.addEventListener('updatefound', look); document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+  }).catch(() => {});
+}
+
 // ---------- start ----------
 filmList().then((all) => { films = new Set(all.map((f) => f[0])); if (view === 'home') homeList(); findFilm(); }).catch(() => {});
 function start(kept) { if (back0) kept = { ...kept, cur: mem.get('cur'), view: 'work', tab: 'post' }; open(kept?.cur || mem.get('cur') || STARTERS[0].id); if (kept?.tab) { tab = kept.tab; paint(); } if (kept?.topic) { $('topic').value = kept.topic; } if (kept?.newOpen) fold(true); else showView(kept?.view || (kept?.cur ? 'work' : 'home')); }
@@ -605,6 +616,6 @@ if (claude?.use) {
       if (!snap.metadata?.fromCache) { if (firstLoad) { firstLoad = false; const was = mem.get('synced', { ids: [], at: 0 }), there = new Set(was.ids); for (const e of [...eps.values()]) if (!e.starter && !e.trial && !seen.has(e.id)) { if (seen.size && there.has(e.id) && (e.updated || 0) <= was.at) { eps.delete(e.id); if (e.id === cur) open([...eps.keys()][0]); } else store(e.id); } } else for (const e of [...eps.values()]) if (!e.starter && !seen.has(e.id) && known.has(e.id) && !dirty.has(e.id)) { eps.delete(e.id); if (e.id === cur) { open([...eps.keys()][0]); } } } if (!snap.metadata?.fromCache) mem.set('synced', { ids: [...seen], at: Date.now() }); if (working) { if (mine) working.late = true; return; } if (mine) { wearFirst(ep()); fresh(); paint(); } else { const f = document.activeElement; if (!f || !/INPUT|TEXTAREA|SELECT/.test(f.tagName)) paint(); } keepLocal(); }, () => {}); }).catch(() => {});
 } else {
   downloads = toDevice; shelfKnown = true; writerOn();
-  buttons(); showDesk(); showLine(); navigator.storage?.persist?.().catch(() => {}); if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+  buttons(); showDesk(); showLine(); navigator.storage?.persist?.().catch(() => {}); if ('serviceWorker' in navigator && window.isSecureContext) keepNew();
 }
 window.studio = { get state() { return { cur, tl, eps: [...eps.values()], video, takes: takes.size }; } };
