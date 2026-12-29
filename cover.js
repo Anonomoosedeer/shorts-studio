@@ -30,7 +30,7 @@ export function pickShot(ep) {
   ep.shots.slice(0, last).forEach((s, i) => { const A = s.actors || [], P = s.props || [], big = { giant: 5, big: 2.5 }; let n = 0;
     for (const p of P) n += (big[p.size] || 0.6) + (p.key ? -1 : 0) + (['float', 'fall', 'grow', 'shake'].includes(p.act) ? 1 : 0); for (const a of A) n += (LOUD[a.mood] || 0) + (LOUD[a.then?.mood] || 0) * 0.5 + (BUSY.includes(a.do) ? 2 : 0) + (a.size && a.size !== 1 ? 4 : 0) + (a.then?.poof ? 2 : 0) + (a.on ? 5 : 0) + (a.lift ? 2 : 0);
     n += (A.some((a) => told(ep.cast.find((c) => c.id === a.who)?.name)) ? 3 : 0) + (P.some((p) => told(p.thing)) ? 3 : 0) - (A.some((a) => ['sit', 'sleep', 'hide'].includes(a.do)) ? 2 : 0);
-    n += (s.crowd ? 1.5 : 0) + ({ fog: 1, spotlight: 1, confetti: 1, rain: 0.5 }[s.effect] || 0) + (s.place === 'signal' ? 3 : 0) - (A.length ? 0 : 5) - (P.length || A.length > 1 ? 0 : 3) - (s.effect === 'dark' ? 4 : 0) - i * 0.04; if (n > top) { top = n; best = i; } });
+    n += (s.crowd ? 1.5 : 0) + ({ fog: 1, 'ground fog': 1, spotlight: 1, confetti: 1, rain: 0.5 }[s.effect] || 0) + (s.place === 'signal' ? 3 : 0) - (A.length ? 0 : 5) - (P.length || A.length > 1 ? 0 : 3) - (s.effect === 'dark' ? 4 : 0) - i * 0.04; if (n > top) { top = n; best = i; } });
   return best;
 }
 const REACT = { happy: 'shocked', flat: 'shocked', sad: 'crying', worried: 'shocked', nervous: 'scream', proud: 'laughing', smug: 'laughing' }, STILL = ['stand', 'walk in', 'walk out', 'shrug', 'think', 'look back', 'sit down', 'sit', 'cover eyes', 'facepalm', 'hide', 'peek', 'walk away', 'kneel', 'look up', 'cheer', 'clap'];
