@@ -23,6 +23,7 @@ Press *New video*, open *Turn on the writer* and paste a free Google Gemini key 
 - **Look**: Studio, Comic book, Storybook, Only red, Neon night, Golden hour, Candy or Old tape. Looks are for 3D stories.
 - **Words**: Big word, Pop, Moving box, Comic, Neon, Typed out, or none. The words that matter get their own colour or size.
 - **Energy**: Calm, Lively or Wild. The studio finds the words that matter and the twist, and the camera and the sound land on them. When the story goes somewhere new, the picture can change with a circle, stripes, a zoom, a spin, a flash or a glow. Wild does this more often. Wild and the Comic book look also write sounds like BOOM! on the picture, as long as a style of words is on.
+- **Ending**: a 3-second card that asks people to like, subscribe and comment, or straight back to the start, which gives nobody a reason to swipe away.
 - *Use this style for every new video* remembers your choice on this device.
 
 Changing the style never asks the writer anything. The video only has to be made again.
@@ -34,7 +35,7 @@ Changing the style never asks the writer anything. The video only has to be made
 - Every video is checked before you get it: the frames, the sound, and whether people and things can be seen and are really held. With the writer on, every shot is also looked at closely by somebody who isn't told the plan, then the video is scored on 11 points. Below 7, or with a mistake a viewer would notice, the weak shots are rebuilt and looked at again, up to three times, and the best version is kept. The score is never lifted: a video that still isn't good enough says so. That takes 5 to 20 questions to the writer for each video.
 - *Repair all*, under *Review*, goes through everything that is still there. What the studio measures it repairs by itself, free and without the writer: it tries a change, measures the shot again, and only keeps what helped. The rest goes to the writer a few at a time, and it may reword a line. What can't be repaired stays on the list.
 - *Title and words*, next to the thumbnail, switches between a title with phrases, the words chosen under *Style*, and no words. New stories normally get one big word at a time.
-- Every video ends on a 3-second card asking people to like, subscribe and comment, and the storyteller says it out loud.
+- Unless you pick another ending under *Style*, every video ends on a 3-second card asking people to like, subscribe and comment, and the storyteller says it out loud.
 - Making MP4 files needs Safari 16.4 or newer, Chrome or Edge.
 - Posting to YouTube is under *Post*. It needs a free Google client ID, set up once with the steps shown there.
 

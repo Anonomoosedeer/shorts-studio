@@ -8,7 +8,7 @@ import { LOOK_IDS } from './film-looks.js';
 export const ENERGY = ['calm', 'lively', 'wild'];
 export const energyOf = (ep) => (ENERGY.includes(ep.energy) ? ep.energy : 'lively');
 /** The look and the energy of a story, as far as the studio knows them. */
-export const styleOf = (e) => ({ ...(LOOK_IDS.includes(e?.look) ? { look: e.look } : {}), ...(ENERGY.includes(e?.energy) ? { energy: e.energy } : {}) });
+export const styleOf = (e) => ({ ...(LOOK_IDS.includes(e?.look) ? { look: e.look } : {}), ...(ENERGY.includes(e?.energy) ? { energy: e.energy } : {}), ...(e?.ending === 'loop' ? { ending: 'loop' } : {}) });
 export const GAP = { calm: 7, lively: 2.6, wild: 1.5 }; // seconds between two beats, at least
 const ENOUGH = { calm: 0.85, lively: 0.6, wild: 0.5 }, APART = { calm: Infinity, lively: 4.5, wild: 2.6 };
 
