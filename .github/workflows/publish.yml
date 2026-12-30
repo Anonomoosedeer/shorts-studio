@@ -1,14 +1,27 @@
-# The site is published from gh-pages. This brings it up to date with main after every merge.
+# The site is published from gh-pages. This brings it up to date with main after every merge, once the tests pass.
 name: Publish the site
 on:
   push:
     branches: [main]
+  pull_request:
 permissions:
-  contents: write
-  pages: write
-concurrency: publish
+  contents: read
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
   publish:
+    needs: test
+    if: github.event_name == 'push'
+    permissions:
+      contents: write
+      pages: write
+    concurrency: publish
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

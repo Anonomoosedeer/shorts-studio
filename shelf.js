@@ -11,6 +11,14 @@ export async function tidy() { // drop the oldest once it is too big
   const all = []; await run('readonly', (s) => { const q = s.openCursor(); q.onsuccess = () => { const c = q.result; if (c) { all.push([c.key, c.value.at, c.value.pcm.byteLength]); c.continue(); } }; return null; }); let size = all.reduce((a, b) => a + b[2], 0); if (size <= LIMIT) return; all.sort((a, b) => a[1] - b[1]); const gone = []; for (const [k, , n] of all) { if (size < LIMIT * 0.8) break; gone.push(k); size -= n; } await run('readwrite', (s) => { gone.forEach((k) => s.delete(k)); return null; });
 }
 
+/** Another tab saved its stories: takes over what is new or gone there, so neither tab wipes the other's work. Gives back the ids that changed. */
+export function mergeStories(eps, before, now, openId) {
+  const read = (t) => { try { const l = JSON.parse(t); return Array.isArray(l) ? l : null; } catch { return null; } }, list = read(now), changed = []; if (!list) return changed; const there = new Set(list.map((e) => e.id));
+  for (const e of list) { const old = eps.get(e.id); if (!old || old.starter || (e.updated || 0) > (old.updated || 0)) { eps.set(e.id, e); changed.push(e.id); } }
+  for (const e of read(before) || []) { const old = eps.get(e.id); if (old && !old.starter && !there.has(e.id) && e.id !== openId && (old.updated || 0) <= (e.updated || 0)) { eps.delete(e.id); changed.push(e.id); } }
+  return changed;
+}
+
 // Finished videos, kept on this device until they are changed or deleted, so leaving the page doesn't lose them.
 // About 65 MB a minute, so the oldest ones make room for new ones.
 const FILMS = 'studio-films', ROOM = 1.4e9; let films = null;
