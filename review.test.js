@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 const every = globalThis.setInterval; globalThis.setInterval = (...a) => every(...a).unref(); // the voices keep a watch that would hold the test open
 globalThis.document ??= { fonts: { load: async () => [] } }; // the drawing part of the studio asks for its letters as soon as it is loaded
-const { readEyes, repaired, moments, panels, repeats, tally, eyesPrompt, repairPrompt, reviewPrompt, readReview, decide, MARKS } = await import('./review.js');
+const { readEyes, repaired, moments, panels, repeats, tally, eyesPrompt, repairPrompt, reviewPrompt, readReview, decide, MARKS, remedies, staging, stageBook, checkPrompt } = await import('./review.js');
 const ep = { show: 'town', cast: [{ id: 'kid', name: 'Dash' }, { id: 'mayor', name: 'Mayor' }], shots: ['In this town, the tallest person is in charge.', 'My grandma cooks for everyone.', 'The mayor is seven feet tall.'].map((text, i) => ({ place: 'street', camera: 'mid', actors: [{ who: i === 2 ? 'mayor' : 'kid', spot: 'center', do: 'stand', mood: 'happy' }], props: [], lines: [{ who: 'kid', text }] })) };
 const marks = (n) => Object.fromEntries(Object.keys(MARKS).map((k) => [k, n]));
 
@@ -47,3 +47,18 @@ test('somebody in an avatar is not compared with the looks from before the avata
   const e = { ...ep, cast: [{ id: 'mom', name: 'Mom', voice: 'woman', hair: 'bun', hairColor: '#a02a2a', outfit: 'apron', avatar: 'rbxnova' }, ep.cast[0]] }, t = reviewPrompt({ ep: e, tl: { shots: e.shots.map((_, i) => ({ start: i, dur: 1 })) }, frames: [], heard: { lufs: -14, over: 9, faults: [] }, odd: [], slip: [], apart: true });
   assert.doesNotMatch(t, /a02a2a|apron/); assert.match(t, /"name":"Mom"/);
 });
+test('the studio has something to try for everything it measures in a shot', () => {
+  const e = structuredClone(ep); e.shots[1].props = [{ thing: 'cake', at: 'back', by: 'kid' }, { thing: 'chair', at: 'back' }];
+  const book = stageBook(); for (let i = 0; i < 3; i++) book.add({ si: 1, people: [{ who: 'kid', seen: 0 }], props: [{ thing: 'cake', by: 'kid', seen: 1, tall: 0.2, loose: 0.9 }, { thing: 'chair', seen: 0, tall: 0 }] });
+  const found = staging(e, book); assert.equal(found.length, 3);
+  for (const f of [...found, { kind: 'still', text: 'Nothing moves', shots: [2] }, { text: 'Silence from 0:01 for more than 2 seconds', shots: [2] }, { text: 'A line is said very fast, 7 words a second', shots: [2] }]) { const all = remedies(e, f); assert.ok(all.length, f.text); for (const change of all) { const s = structuredClone(e.shots[1]); change(s); assert.equal(s.lines[0].text, e.shots[1].lines[0].text); assert.ok(s.actors.length); } }
+});
+test('only a thing that no line names may be taken out', () => {
+  const e = structuredClone(ep); e.shots[1].props = [{ thing: 'chair', at: 'back' }]; const gone = (said) => remedies(e, { prop: 0, how: 'hidden', said, text: 'x', shots: [2] }).some((c) => { const s = structuredClone(e.shots[1]); c(s); return !s.props?.length; });
+  assert.ok(gone(false)); assert.ok(!gone(true));
+});
+test('Repair all may reword a line, but never one the owner recorded', () => {
+  const r = { words: [{ shot: 2, line: 1, text: 'She feeds the town.' }] }; assert.equal(repaired(ep, r, true).shots[1].lines[0].text, 'She feeds the town.'); assert.equal(repaired(ep, r).shots[1].lines[0].text, ep.shots[1].lines[0].text);
+  assert.equal(repaired({ ...ep, cast: [{ id: 'kid', name: 'Dash', file: 'abcd' }, ep.cast[1]] }, r, true).shots[1].lines[0].text, ep.shots[1].lines[0].text);
+});
+test('a repair is checked by its number', () => assert.match(checkPrompt({ ep, shots: [2], problems: [{ id: 'p4', shots: [2], what: 'No pot.', should: 'A pot.' }] }), /p4 shot 2: No pot/));

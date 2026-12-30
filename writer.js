@@ -22,7 +22,7 @@ const nums = (v, n) => (Array.isArray(v) && v.length >= n && v.every((x) => Numb
 const arr = (v) => (Array.isArray(v) ? v : []);
 const tidy = (o) => { for (const k in o) if (o[k] === undefined || o[k] === '' || (Array.isArray(o[k]) && !o[k].length && k !== 'actors' && k !== 'lines')) delete o[k]; return o; };
 
-function cleanLines(v, ids) { return arr(v).slice(0, 5).map((l) => tidy({ who: ids.includes(l?.who) ? l.who : ids[0], text: str(l?.text, 260), whisper: l?.whisper ? true : undefined, gap: l?.gap === undefined ? undefined : num(l.gap, 0, 2.5) })).filter((l) => l.text); }
+function cleanLines(v, ids) { return arr(v).slice(0, 5).map((l) => tidy({ who: ids.includes(l?.who) ? l.who : ids[0], text: str(l?.text, 260), whisper: l?.whisper ? true : undefined, gap: l?.gap === undefined ? undefined : num(l.gap, 0, 2.5), slow: l?.slow ? num(l.slow, 0.8, 1) : undefined })).filter((l) => l.text); }
 const placeName = (v) => str(v, 28).toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
 /** New places a story brings along, checked. A name the studio already has is left out, so its own version is used. */
 export function cleanPlaces(o) { const out = {}; for (const [k, v] of Object.entries(o && typeof o === 'object' ? o : {}).slice(0, 6)) { const n = placeName(k), p = n && !WORDS.place.includes(n) && cleanPlace(v); if (p) out[n] = p; } return Object.keys(out).length ? out : undefined; }
