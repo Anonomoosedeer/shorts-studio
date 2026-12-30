@@ -30,7 +30,7 @@ details>summary{min-height:48px;display:flex;align-items:center;gap:10px;font-we
 <div id="update" role="status" hidden><span></span><button class="go" hidden>Load it</button></div>
 <main class="app" data-view="home">
 <div class="home" id="home">
-  <div class="hello"><div><div class="text"><h1>Shorts studio</h1><button id="new" class="go">New video</button><button id="newlike" hidden>Use a TikTok as reference</button></div><img src="img/town.jpg" alt="" width="480" height="480"></div></div>
+  <div class="hello"><div><div class="text"><h1 tabindex="-1">Shorts studio</h1><button id="new" class="go">New video</button><button id="newlike" hidden>Use a TikTok as reference</button></div><img src="img/town.jpg" alt="" width="480" height="480"></div></div>
   <div class="lists"><section id="desk" aria-label="Ready stories"></section><section id="line" aria-label="Line-up" hidden></section><section><h2>My videos</h2><ul class="vids" id="mine"></ul><p class="note" id="none" hidden>Nothing here yet. Press New video, or open an example and change it to make it yours.</p></section><section id="samples"><h2>Examples</h2><p class="note">Ready-made stories to watch or change. Once you change one, it moves to My videos.</p><ul class="vids" id="examples"></ul></section></div>
 </div>
 <style>
@@ -47,7 +47,7 @@ textarea{field-sizing:content}.stage .note{color:var(--ink)}#settings .note{colo
 @media(min-width:900px){.app[data-view=work]{grid-template-columns:minmax(360px,460px) minmax(0,1fr);min-height:100vh}.stage{position:sticky;top:0;height:100vh;overflow:auto}}
 </style>
 <section class="stage" id="stage" aria-label="Player" hidden>
-  <div class="top"><button id="back" class="back">All videos</button><h1 id="title"></h1></div>
+  <div class="top"><button id="back" class="back">All videos</button><h1 id="title" tabindex="-1"></h1></div>
   <div class="phone" id="phone"><canvas id="screen" width="540" height="960"></canvas><video id="result" controls playsinline hidden></video>
     <button class="play" id="play" aria-label="Play or pause"><span><svg viewBox="0 0 24 24"><path d="M5 3l16 9-16 9z"/></svg></span></button>
     <div class="busy" id="busy" hidden role="status"><span id="busytext">Loading</span><div class="bar"><i id="busybar"></i></div></div></div>
@@ -75,7 +75,7 @@ textarea{field-sizing:content}.stage .note{color:var(--ink)}#settings .note{colo
 </style>
 <section class="side" id="side" aria-label="Workshop" hidden>
   <div id="fresh" class="pane" hidden>
-    <div class="row"><h1 style="margin-right:auto;font-size:30px">New video</h1><button id="close" class="plain" style="flex:none">Close</button></div>
+    <div class="row"><h1 tabindex="-1" style="margin-right:auto;font-size:30px">New video</h1><button id="close" class="plain" style="flex:none">Close</button></div>
     <h2 style="font-size:20px">Pick a show</h2>
     <div class="shows" id="shows"><button data-show="town" aria-pressed="true"><img src="img/town.jpg" alt="Two blocky kids laughing in a sunny village square with old cottages"><span>In this town</span></button><button data-show="manual" aria-pressed="false"><img src="img/manual.jpg" alt="A printed drawing of a sailing boat"><span>Strange old gear</span></button></div>
     <section id="shelf" class="pane" aria-label="Finished stories" hidden></section>
