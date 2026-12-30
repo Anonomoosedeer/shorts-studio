@@ -26,7 +26,7 @@ export function meter(keep = []) {
     faults(ep, tl, cuts) {
       const out = [], meant = (t) => { const i = tl.shots.findIndex((s) => t < s.start + s.dur), s = ep.shots[i] || {}; return t < COVER + 0.1 || ['flash', 'dark', 'glitch'].includes(s.effect) || s.powers?.length || s.fight; }, near = (t) => cuts.some((x) => Math.abs(x - t) < 0.12), say = (kind, t, text) => { if (!out.some((o) => o.kind === kind && Math.abs(o.t - t) < 1)) out.push({ kind, t, text }); };
       let still = null; rows.forEach(([t, , spread, d], i) => { if (meant(t)) { still = null; return; }
-        if (spread < 4) say('empty', t, `The picture is empty at ${at(t)}`);
+        if (spread < 4 && !near(t)) say('empty', t, `The picture is empty at ${at(t)}`);
         const n = rows[i + 1]; if (n && d > 26 && n[3] > 26 && n[4] < 9 && !near(t)) say('flicker', t, `One frame flickers at ${at(t)}`);
         if (d < 0.02) { still ??= t; if (t - still > 2) say('still', still, `Nothing moves from ${at(still)}`); } else still = null; });
       return out;
@@ -87,7 +87,7 @@ export function panels(list) { const out = []; for (const m of list) { if (out.a
  * grid, whoever looked took the 4th picture for shot 4 and called a good video wrong from start to end. Captions are left off: half a sentence, caught
  * between two words, was reported as a spelling mistake. "across" is how many panels stand side by side, "wide" how many pictures are in one. */
 export async function sheets({ engine, ep, tl, list, across = 2, wide = 2, rows = 2, signal, tell, note = '' }) {
-  const out = [], film = { ...ep, captions: 'none' }, all = panels(list), per = across * rows, pw = 1080 / across, w = pw / wide, h = (w * 16) / 9, top = across === 1 ? 84 : 108, tall = top + h + 10; engine.size(540, 960, false);
+  const out = [], film = { ...ep, captions: 'none', look: undefined, energy: 'calm' }, all = panels(list), per = across * rows, pw = 1080 / across, w = pw / wide, h = (w * 16) / 9, top = across === 1 ? 84 : 108, tall = top + h + 10; engine.size(540, 960, false);
   for (let i = 0; i < all.length; i += per) { const part = all.slice(i, i + per), c = document.createElement('canvas'); c.width = 1080; c.height = Math.round(tall * Math.ceil(part.length / across)); const g = c.getContext('2d', { alpha: false });
     for (const [j, p] of part.entries()) { const px = (j % across) * pw, py = Math.floor(j / across) * tall;
       for (const [k, t] of p.at.slice(0, wide).entries()) { if (signal?.aborted) throw stopped(); const x = px + k * w, z = w / 1080; g.save(); g.beginPath(); g.rect(x, py + top, w - 2, h); g.clip(); g.setTransform(z, 0, 0, z, x, py + top); engine.frame(g, film, tl, t); g.restore(); g.setTransform(1, 0, 0, 1, 0, 0); await pause(); }

@@ -273,7 +273,7 @@ export function ideas(n = 0) { return KEYS.map((_, i) => { const k = KEYS[(i + n
 /** One finished story: the picture for every line is already chosen. */
 export function make(seed) {
   const k = String(seed).split(':')[0], S = STORIES[k] || STORIES[KEYS[0]], v = S.vary(picker(seed)), x = S.about(v), s = S.tell(v);
-  return { title: x.title, bigTitle: x.big, accent: s.accent, music: s.music, clean: true, description: `${x.hook}\n${x.pitch.split('. ')[0]}.\n\n${s.ask}`, hashtags: ['inthistown', 'story', 'animation', '3danimation'], cast: s.cast.map((c) => ({ ...c })), shots: s.shots, cover: { time: 'day', camera: 'group', move: 'still', lines: [], ...COVERS[STORIES[k] ? k : KEYS[0]](v) } };
+  return { title: x.title, bigTitle: x.big, accent: s.accent, music: s.music, clean: true, captions: 'pop', description: `${x.hook}\n${x.pitch.split('. ')[0]}.\n\n${s.ask}`, hashtags: ['inthistown', 'story', 'animation', '3danimation'], cast: s.cast.map((c) => ({ ...c })), shots: s.shots, cover: { time: 'day', camera: 'group', move: 'still', lines: [], ...COVERS[STORIES[k] ? k : KEYS[0]](v) } };
 }
 
 // ---------- the director: turns plain lines into pictures ----------
@@ -313,7 +313,7 @@ export function stage(script, o = {}) {
   });
   const at = (f) => shots[Math.min(N - 1, Math.round(f * (N - 1)))]; if (N > 9) { at(0.14).music = 'mystery'; at(0.36).music = 'tense'; at(0.64).music = 'none'; at(0.7).music = 'playful'; at(0.88).music = 'gentle'; shots[N - 1].move = 'out'; shots[N - 1].sound ||= 'sparkle'; }
   const used = new Set(shots.flatMap((s) => [...s.actors.map((q) => q.who), ...s.lines.map((q) => q.who)])); const first = lines[0]?.text || 'My story', title = (o.title || first).replace(/[.!]$/, '').slice(0, 90);
-  return { title, bigTitle: o.bigTitle?.length ? o.bigTitle : title.replace(/^in this town,?\s*/i, '').replace(/[^\w' ]/g, '').toUpperCase().split(/\s+/).filter(Boolean).slice(0, 4).reduce((q, w) => { const k = q[0].length + w.length < 13 && !q[1] ? 0 : 1; q[k] = (q[k] + ' ' + w).trim(); return q; }, ['', '']).filter(Boolean), accent: o.accent || '#ffd83d', music: o.music || 'playful', clean: true, description: o.description || first, hashtags: o.hashtags || ['story', 'animation', 'shorts'], cast: cast.filter((c) => used.has(c.id)), shots };
+  return { title, bigTitle: o.bigTitle?.length ? o.bigTitle : title.replace(/^in this town,?\s*/i, '').replace(/[^\w' ]/g, '').toUpperCase().split(/\s+/).filter(Boolean).slice(0, 4).reduce((q, w) => { const k = q[0].length + w.length < 13 && !q[1] ? 0 : 1; q[k] = (q[k] + ' ' + w).trim(); return q; }, ['', '']).filter(Boolean), accent: o.accent || '#ffd83d', music: o.music || 'playful', clean: true, captions: 'pop', description: o.description || first, hashtags: o.hashtags || ['story', 'animation', 'shorts'], cast: cast.filter((c) => used.has(c.id)), shots };
 }
 /** Anything pasted: a finished video, a story from an AI as data, or a plain script. Gives an episode and says what it was. */
 export function fromPaste(text, readAnswer) {
