@@ -4,6 +4,7 @@ import { beats, links, push, keyWord, keysOf, energyOf, styleOf, GAP } from './p
 import { whips } from './edit.js';
 import { STARTERS } from './starters.js';
 import { LOOKS } from './film-looks.js';
+import { coverShot } from './cover.js';
 
 const W = (s) => s.split(' ').map((w, i) => [w, i * 0.3, i * 0.3 + 0.28]), said = (s) => W(s)[keyWord(W(s))]?.[0];
 const town = STARTERS.filter((e) => e.show === 'town');
@@ -35,4 +36,8 @@ test('a known look and energy are kept, and nonsense is dropped', () => {
 test('every look and caption style has a name to show', () => { for (const l of LOOKS) assert.ok(typeof l.id === 'string' && l.name); for (const c of ['one word', 'pop', 'box', 'comic', 'neon', 'type', 'none']) assert.ok(CAPTIONS.includes(c)); });
 test('the ready-made stories say their words on the picture', () => {
   for (const e of town.filter((e) => e.clean)) assert.ok(CAPTIONS.includes(e.captions) && e.captions !== 'none', e.id);
+});
+test('nobody in the crowd runs into the camera on the thumbnail', () => {
+  const e = town.find((x) => x.shots.some((s) => s.crowdDo === 'run')), s = e.shots.find((x) => x.crowdDo === 'run'), c = coverShot({ ...e, id: 'x', cover: undefined, shots: [s] });
+  assert.ok(c.crowd > 0); assert.equal(c.crowdDo, 'hands up'); assert.equal(s.crowdDo, 'run', 'the story itself still runs');
 });
