@@ -172,23 +172,37 @@ const FITS = { kneel: { sad: [1, 3], crying: [1, 3], worried: [1, 3], nervous: [
 const LOOPS = new Set(['wave', 'clap', 'cheer', 'dance', 'sleep', 'hide', 'float', 'fly', 'ride', 'shiver', 'sit', 'carry', 'hold up', 'hover', 'eat']);
 export const DOES = Object.keys(ACT), startsHeld = (d) => LOOPS.has(d);
 
-// ---------- who gets which version. Dealt like cards, so nothing comes back until the others have been seen. ----------
+// ---------- who gets which version ----------
+// Everybody has a body language of their own, all through the story: a favourite hand, one walk for each mood, a few ways to stand, their own pace
+// and blinking. Actions are still dealt like cards, so a wave isn't the same wave every time. When the next shot shows somebody still doing the same
+// thing in the same place, they go on exactly as they were, and a cut only changes the camera.
+const shuffled = (list, r) => { const d = [...new Set(list)]; for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } return d; };
 export function casting(ep) {
-  const r = seeded('moves' + (ep.id || ep.title || '')), decks = new Map(), deal = (key, list, last) => { const id = key + '|' + list.join(); let d = decks.get(id); if (!d?.length) { d = [...list]; for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } if (d.length > 1 && d[d.length - 1] === decks.get(key + '|last')) d.unshift(d.pop()); decks.set(id, d); } let i = d.length - 1; if (last !== undefined && d[i] === last && i) i--; const v = d.splice(i, 1)[0]; decks.set(key + '|last', v); return v; };
-  const seen = new Map(), one = (who, doing, mood) => { doing = { stand: '' }[doing] ?? doing; const was = seen.get(who + doing); let v; if (!doing || !(doing in ACT || doing in GAITS)) v = { idle: deal('stand' + who, MOODS[mood] || MOODS.happy, was?.idle) }; else if (doing in GAITS) v = { gait: deal(doing, GAITS[doing][mood] || GAITS[doing][''] || GAITS[doing].happy, was?.gait) }; else { const fit = FITS[doing]?.[mood], all = fit?.length ? fit : ACT[doing].map((_, i) => i); v = { act: doing, n: deal(doing, all, was?.n) }; } v.turn = r() < 0.5 && !['point', 'reach', 'knock', 'throw', 'whisper', 'sleep', 'ride', 'kneel'].includes(doing); v.seed = Array.from({ length: 10 }, () => r()); seen.set(who + doing, v); return v; };
-  return ep.shots.map((s) => ({ people: (s.actors || []).map((a) => { const first = one(a.who, a.do || 'stand', a.mood || 'happy'), then = a.then ? (a.then.do || a.then.mood ? one(a.who, a.then.do || a.do || 'stand', a.then.mood || a.mood || 'happy') : first) : null; return { first, then: then && !a.then.do && !['', 'stand'].includes(a.do || '') ? first : then, before: one(a.who + '~', 'stand', a.mood || 'happy') }; }), crowd: Array.from({ length: s.crowd ? 8 : 0 }, () => one('crowd', s.crowdDo || 'stand', s.crowdMood || 'flat')) }));
+  const id = ep.id || ep.title || '', r = seeded('moves' + id), decks = new Map(), deal = (key, list, last) => { const id = key + '|' + list.join(); let d = decks.get(id); if (!d?.length) { d = shuffled(list, r); if (d.length > 1 && d[d.length - 1] === decks.get(key + '|last')) d.unshift(d.pop()); decks.set(id, d); } let i = d.length - 1; if (last !== undefined && d[i] === last && i) i--; const v = d.splice(i, 1)[0]; decks.set(key + '|last', v); return v; };
+  const ways = new Map(), own = (who) => { if (!ways.has(who)) { const q = seeded('own' + id + who); ways.set(who, { left: q() < 0.25, seed: Array.from({ length: 10 }, () => q()), picks: new Map() }); } return ways.get(who); };
+  const mine = (me, who, kind, list, n) => { const k = kind + list.join(); if (!me.picks.has(k)) me.picks.set(k, shuffled(list, seeded(k + id + who)).slice(0, n)); return me.picks.get(k); };
+  const seen = new Map(), one = (who, doing, mood, crowd) => { doing = { stand: '' }[doing] ?? doing; const me = own(who), was = seen.get(who + doing); let v;
+    if (!doing || !(doing in ACT || doing in GAITS)) { const all = MOODS[mood] || MOODS.happy; v = { idle: deal('stand' + who, crowd ? all : mine(me, who, 'stand', all, 3), was?.idle) }; }
+    else if (doing in GAITS) { const all = GAITS[doing][mood] || GAITS[doing][''] || GAITS[doing].happy; v = { gait: crowd ? deal(doing, all, was?.gait) : mine(me, who, 'go', all, 1)[0] }; }
+    else { const fit = FITS[doing]?.[mood], all = fit?.length ? fit : ACT[doing].map((_, i) => i); v = { act: doing, n: deal(doing, all, was?.n) }; }
+    v.turn = (crowd ? r() < 0.5 : me.left) && !['point', 'reach', 'knock', 'throw', 'whisper', 'sleep', 'ride', 'kneel'].includes(doing); v.seed = crowd ? Array.from({ length: 10 }, () => r()) : me.seed; seen.set(who + doing, v); return v; };
+  let last = new Map(), where = '';
+  return ep.shots.map((s) => { const now = new Map(), here = s.place + '|' + (s.time || 'day'), still = here === where; where = here;
+    const people = (s.actors || []).map((a) => { const doing = a.do || 'stand', mood = a.mood || 'happy', w = still && last.get(a.who), first = w && w.doing === doing && w.mood === mood ? w.v : one(a.who, doing, mood), then = a.then ? (a.then.do || a.then.mood ? one(a.who, a.then.do || doing, a.then.mood || mood) : first) : null, second = then && !a.then.do && !['', 'stand'].includes(a.do || '') ? first : then; now.set(a.who, { doing: a.then?.do || doing, mood: a.then?.mood || mood, v: second || first }); return { first, then: second, before: w ? w.before : one(a.who + '~', 'stand', mood), who: a.who }; });
+    people.forEach((p) => { now.get(p.who).before = p.before; }); last = now;
+    return { people, crowd: Array.from({ length: s.crowd ? 8 : 0 }, () => one('crowd', s.crowdDo || 'stand', s.crowdMood || 'flat', true)) }; });
 }
 /** The pose of one version at one moment. ph: how far through a round of steps, for anything that walks. */
 export function poseOf(v, t, u, ph = 0) {
-  const c = { u: Math.max(0, u), q: (i) => v.seed[i % 10] }; let P; if (v.gait) P = GAIT[v.gait].pose(ph, t, c); else if (v.act) P = ACT[v.act][v.n](t, c); else P = add(IDLE[v.idle](t, c), breath(t, c)); return v.turn && !v.gait ? flip(P) : P;
+  const c = { u: Math.max(0, u), q: (i) => v.seed[i % 10] }; let P; if (v.gait) P = GAIT[v.gait].pose(ph, t, c); else if (v.act) P = ACT[v.act][v.n](t, c); else { const own = t * (0.88 + 0.24 * c.q(6)); P = add(IDLE[v.idle](own, c), breath(own, c)); } /* some people are quick, some are slow, and they stay that way */ return v.turn && !v.gait ? flip(P) : P;
 }
 
 // ---------- from one pose to the next ----------
 /** Winds up a little the other way, moves fast, goes a touch too far and settles. */
 export const spring = (u, n = 0.42) => { if (u <= 0) return 0; const p = u / n; if (p < 0.22) return -0.07 * S((p / 0.22) * PI); const q = p - 0.22; return 1 - Math.exp(-5.2 * q) * (C(6.4 * q) + 0.5 * S(6.4 * q)); };
-const UP = /^(la|lo|le|lw|li|ra|ro|re|rw|ri|sh)$/, HEAD = /^n[xyz]$/;
+const UP = /^(la|lo|le|lw|li|ra|ro|re|rw|ri|sh)$/, HEAD = /^n[xyz]$/, LOW = /^[lr][ew]$/;
 /** The body leads, the arms follow a moment later and the head last, so nothing moves as one stiff piece. f(u) gives the pose u seconds in. */
-export function follow(f, u) { const b = f(u), a = f(u - 0.045), h = f(u - 0.075), o = { ...b }; for (const k in a) if (UP.test(k)) o[k] = a[k]; for (const k in b) if (UP.test(k) && !(k in a)) o[k] = 0; for (const k in h) if (HEAD.test(k)) o[k] = h[k]; return o; }
+export function follow(f, u) { const b = f(u), a = f(u - 0.045), h = f(u - 0.075), o = { ...b }; for (const k in a) if (UP.test(k)) o[k] = LOW.test(k) ? h[k] ?? a[k] : a[k]; /* forearms and wrists drag behind the shoulder */ for (const k in b) if (UP.test(k) && !(k in a)) o[k] = 0; for (const k in h) if (HEAD.test(k)) o[k] = h[k]; return o; }
 
 /** Rounds every corner of a movement: the middle of where things are just before and just after. f(d) gives the numbers d seconds from now, wide is how far it looks. */
 export function glide(f, wide) { const o = {}; for (const [d, k] of ROUND) { const q = f(d * wide); for (const n in q) if (typeof q[n] === 'number') o[n] = (o[n] || 0) + q[n] * k; } return o; }
@@ -206,9 +220,10 @@ const plans = new WeakMap();
 function planOf(l, seed) { // which gesture lands on which word: the ones that mean something, and at least one every second or so
   if (plans.has(l)) return plans.get(l); const out = [], r = seeded('hand' + l.shot + l.line + seed + l.words.length); let last = -9, was = ''; l.words.forEach((w, i) => { const q = w[0].toLowerCase().replace(/[^a-z'\d]/g, ''), m = MEANS.find(([re]) => re.test(q))?.[1], gap = w[1] - last; if (!((m && m !== was && gap > 0.5) || (gap > 0.95 && q.length > 3))) return; let g = m && m !== was ? m : PLAIN[Math.floor(r() * PLAIN.length)]; if (g === was) g = PLAIN[Math.floor(r() * PLAIN.length)]; out.push({ t: w[1] - 0.18, g, turn: r() < 0.4 && g !== 'me', size: 0.8 + r() * 0.3 }); last = w[1]; was = g; }); out.forEach((o, i) => { o.end = Math.min(out[i + 1]?.t ?? 1e9, o.t + 0.95, l.start + l.dur + 0.1); }); plans.set(l, out); return out;
 }
+const LEAD = 0.12; // the head moves a moment before the word it leans on
 /** What the speaker's body adds to the pose. free: the hands have nothing else to do. */
 export function speak(l, t, P, free, seed = 0) {
-  const w = l.words, i = w.findIndex((q, k) => t >= q[1] - 0.04 && (k === w.length - 1 || t < w[k + 1][1] - 0.04)), o = {}; if (i >= 0) { const d = t - w[i][1] + 0.04, n = w[i][0].replace(/[^a-z]/gi, '').length, h = hit(d, 0.07, 0.24) * (n > 5 ? 1 : n > 3 ? 0.6 : 0.2); o.nx = h * 0.1; o.nz = h * 0.04 * ((i + l.shot) % 2 ? 1 : -1); o.tx = h * 0.03; } let Q = add(P, o); if (!free) return Q;
+  const w = l.words, i = w.findIndex((q, k) => t >= q[1] - LEAD && (k === w.length - 1 || t < w[k + 1][1] - LEAD)), o = {}; if (i >= 0) { const d = t - w[i][1] + LEAD, n = w[i][0].replace(/[^a-z]/gi, '').length, h = hit(d, 0.07, 0.24) * (n > 5 ? 1 : n > 3 ? 0.6 : 0.2); o.nx = h * 0.1; o.nz = h * 0.04 * ((i + l.shot) % 2 ? 1 : -1); o.tx = h * 0.03; } let Q = add(P, o); if (!free) return Q;
   for (const q of planOf(l, seed)) { const g = { ...q, end: Math.min(q.end, l.start + l.dur + 0.1) }; if (t < g.t || t >= g.end + 0.34) continue; const k = Math.min(spring(t - g.t, 0.42), 1.12) * (1 - ease(g.end, g.end + 0.34, t)), G = g.turn ? flip(HAND[g.g]) : HAND[g.g], live = { ...G }; const x = t - g.t; if (g.g === 'chop') live[g.turn ? 'la' : 'ra'] += -0.26 * hit(every(x, 0.34), 0.1, 0.2); if (g.g === 'roll') { live.la += S(x * 11) * 0.2; live.ra -= S(x * 11) * 0.2; } if (g.g === 'no') { live.li -= hit(x - 0.12, 0.14, 0.3) * 0.7; live.ri -= hit(x - 0.12, 0.14, 0.3) * 0.7; live.ny = S(x * 13) * 0.16; } if (g.g === 'big') { live.lo += S(x * 5) * 0.08; live.ro += S(x * 5) * 0.08; }
     const two = ['la', 'ra', 'lo', 'ro', 'le', 're', 'lw', 'rw', 'li', 'ri'], T = { ...Q }; for (const n of two) { const side = n[0] + 'a'; if (side in G || n[0] + 'o' in G) T[n] = lerp(Q[n] || 0, (live[n] || 0) * (n[1] === 'a' || n[1] === 'o' ? g.size : 1), k); } for (const n in live) if (!two.includes(n)) T[n] = (Q[n] || 0) + live[n] * k; Q = T; } return Q;
 }
