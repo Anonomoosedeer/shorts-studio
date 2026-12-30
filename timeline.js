@@ -32,7 +32,7 @@ export function buildTimeline(ep, takes) {
   const shots = [], lines = []; let t = 0;
   const said = (ln, si, li, at) => {
     const cast = ep.cast.find((c) => c.id === ln.who) || ep.cast[0], take = takes?.get(takeKey(ln, cast)) || guess(ln.text, cast?.voice === 'town narrator' ? 0.6 / (cast.speed || 1) : undefined); // the narrator talks faster than the rest (measured)
-    const f = cast?.file ? clamp(cast.fast || 1, 0.8, 1.5) : 1; // a narration from a file can be played a little faster
+    const f = (cast?.file ? clamp(cast.fast || 1, 0.8, 1.5) : 1) * clamp(ln.slow || 1, 0.8, 1); // a line that was said too fast can be played slower, and a narration from a file can be played a little faster
     const L = { shot: si, line: li, who: ln.who, whisper: !!ln.whisper, gain: feel(ln.text).gain, start: at, dur: take.dur / f, env: f === 1 || !take.env ? take.env : Array.from({ length: Math.ceil(take.env.length / f) }, (_, i) => take.env[Math.min(take.env.length - 1, Math.round(i * f))]), pcm: take.pcm, rate: take.rate * f, words: take.words.map(([w, a, b]) => [w, at + a / f, at + b / f]) };
     lines.push(L); return L;
   };

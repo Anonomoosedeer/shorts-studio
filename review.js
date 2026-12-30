@@ -10,7 +10,7 @@ import { BUILT, cleanAdded } from './design.js';
 import { cleanShot, cleanEpisode, cleanPlaces, cleanThings, cleanCreatures, DESIGN, MAKING, TOWN_SHAPE, MAN_SHAPE } from './writer.js';
 
 export const MARKS = { story: 'Story and script', visual: 'Visual quality', character: 'Characters stay the same', animation: 'Acting and movement', background: 'Places and backgrounds', objects: 'Objects', composition: 'Composition', camera: 'Camera work', pacing: 'Pacing and transitions', audio: 'Voices and sound', production: 'Overall production' };
-export const REPAIRS = 3, PASS = 7, LOWEST = 6; // up to three rounds of repairs, and then a person decides
+export const REPAIRS = 3, PASS = 7, LOWEST = 6, BATCH = 5; // up to three rounds of repairs, and then a person decides
 const LEVELS = ['critical', 'major', 'minor'], arr = (v) => (Array.isArray(v) ? v : []), str = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n), obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const low = (v) => str(v, 28).toLowerCase().replace(/[^a-z0-9 ]/g, '').trim(), at = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
@@ -59,10 +59,10 @@ export function stageBook() {
 }
 /** Mistakes in the staging that can be measured, whatever the story is about: a speaker nobody sees, a thing hidden from the camera, a thing that hangs in the air beside the hand that should hold it. */
 export function staging(ep, book) {
-  const out = [], name = (id) => ep.cast.find((c) => c.id === id)?.name || id, add = (level, text, i) => out.push({ level, text, shots: [i + 1] }); if (ep.show !== 'town') return out;
+  const out = [], name = (id) => ep.cast.find((c) => c.id === id)?.name || id, add = (level, text, i, on) => out.push({ level, text, shots: [i + 1], ...on }); if (ep.show !== 'town') return out;
   ep.shots.forEach((s, i) => { const b = book.S.get(i); if (!b || b.n < 2 || s.fight) return; const line = plain((s.lines || []).map((l) => l.text).join(' ')), odd = (s.powers || []).length > 0;
-    for (const who of new Set((s.lines || []).map((l) => l.who))) { const a = (s.actors || []).find((q) => q.who === who); if (a && !odd && !['hide', 'peek'].includes(a.do) && !['hide', 'peek'].includes(a.then?.do) && !a.then?.poof && a.face !== 'away' && b.people.has(who) && b.people.get(who) < 0.2) add('major', `${name(who)} talks, but can't be seen`, i); }
-    for (const [k, q] of b.props) { const p = s.props?.[k]; if (!p || odd) continue; const said = p.key || named(line, p.thing); const twins = [...b.props].filter(([n]) => n !== k && s.props?.[n]?.thing === p.thing).map(([, x]) => x); if (q.loose > 0.35) add('major', `The ${p.thing} floats beside ${name(p.by)}'s hands`, i); const taken = ['chair', 'stool', 'bench', 'bed'].includes(p.thing) && (s.actors || []).some((x) => ['sit', 'sit down', 'sleep'].includes(x.do) || ['sit', 'sit down', 'sleep'].includes(x.then?.do)); if (q.seen < 0.12 && !taken && !twins.some((x) => x.seen >= 0.12) && p.act !== 'drive by') add(said ? 'major' : 'minor', said ? `The line is about the ${p.thing}, but it can't be seen` : `The ${p.thing} can't be seen`, i); else if (said && q.tall > 0 && q.tall < 0.035 && !twins.some((x) => x.tall >= 0.035)) add('minor', `The ${p.thing} is very small for something the line is about`, i); } });
+    for (const who of new Set((s.lines || []).map((l) => l.who))) { const a = (s.actors || []).find((q) => q.who === who); if (a && !odd && !['hide', 'peek'].includes(a.do) && !['hide', 'peek'].includes(a.then?.do) && !a.then?.poof && a.face !== 'away' && b.people.has(who) && b.people.get(who) < 0.2) add('major', `${name(who)} talks, but can't be seen`, i, { who }); }
+    for (const [k, q] of b.props) { const p = s.props?.[k]; if (!p || odd) continue; const said = p.key || named(line, p.thing); const twins = [...b.props].filter(([n]) => n !== k && s.props?.[n]?.thing === p.thing).map(([, x]) => x); if (q.loose > 0.35) add('major', `The ${p.thing} floats beside ${name(p.by)}'s hands`, i, { prop: k, how: 'loose' }); const taken = ['chair', 'stool', 'bench', 'bed'].includes(p.thing) && (s.actors || []).some((x) => ['sit', 'sit down', 'sleep'].includes(x.do) || ['sit', 'sit down', 'sleep'].includes(x.then?.do)); if (q.seen < 0.12 && !taken && !twins.some((x) => x.seen >= 0.12) && p.act !== 'drive by') add(said ? 'major' : 'minor', said ? `The line is about the ${p.thing}, but it can't be seen` : `The ${p.thing} can't be seen`, i, { prop: k, how: 'hidden', said: !!said }); else if (said && q.tall > 0 && q.tall < 0.035 && !twins.some((x) => x.tall >= 0.035)) add('minor', `The ${p.thing} is very small for something the line is about`, i, { prop: k, how: 'small' }); } });
   return out;
 }
 /** Things a line names that are not in its picture. Often that is fine, so these are only questions for whoever looks. */
@@ -165,7 +165,7 @@ export function repeats(p, list) {
   return list.some((q) => { if (!p.shots.some((n) => q.shots.includes(n))) return false; const b = words(q), both = [...a].filter((w) => b.has(w)).length; return both / Math.max(1, Math.min(a.size, b.size)) >= (p.kind === q.kind ? 0.5 : 0.67); });
 }
 /** One full look at the video. "earlier" is what the look before found and changed. "last" means nothing will be repaired after this one. */
-export function reviewPrompt({ ep, tl, frames, heard, odd, slip, earlier, last, before, seen, found = [], stage = [], miss = [], apart }) {
+export function reviewPrompt({ ep, tl, frames, heard, odd, slip, earlier, last, before, seen, found = [], stage = [], miss = [], apart, after }) {
   if (apart) last = true; /* somebody else repairs */ const town = ep.show === 'town', used = [...new Set(ep.shots.map((s) => s.place))].filter(Boolean), plans = town ? used.map((n) => [n, ep.places?.[n] || BUILT[n]]).filter(([, p]) => p) : [], { shots, places, creatures, things, objects, dress, cover, ...head } = ep;
   return `You are the quality department of a small animation studio: director, cinematographer, editor, animator, set designer and continuity supervisor in one. You did NOT make this video and you owe its makers nothing. Decide whether it is good enough to publish${last ? '' : ', and repair what is not'}.
 
@@ -195,7 +195,7 @@ WORK IN THIS ORDER.
 3. THE SAME ALL THE WAY. Do people, clothes, objects, places and light stay the same from shot to shot, unless the story changes them?
 4. THE STORY. Does each picture show what the line says? Do faces and bodies fit the moment? Does something important happen out of sight? Do pictures repeat?
 5. THE FILM. Framing, who the camera is on, variety, light, depth, pace and cuts.
-Report what you can point to in a frame, a line or a measurement, also when you are its only witness. Don't trust the data of a shot: it says what was planned, and only the frame says what is there. If you find nothing at all, go through the frames once more before you say so.
+Report what you can point to in a frame, a line or a measurement, also when you are its only witness. Don't trust the data of a shot: it says what was planned, and only the frame says what is there. ${after ? `THIS VIDEO WAS REVIEWED BEFORE, and shots ${after.join(', ')} were just repaired. Score all of it as it is now, but under "problems" list only what those repairs broke.` : 'If you find nothing at all, go through the frames once more before you say so.'}
 
 SCORES go from 1 to 10. 5 is an ordinary, cheap-looking video. 7 is good enough to publish. 8 is really good. 9 and 10 are rare. Score what you see now, not what a repair will make of it.
 Every mark follows from what you can point at. Go through the mistakes of that kind, yours and the inspectors', and weigh them by how much of the video they touch: it has ${shots.length} shots. One weak shot among many costs that mark about a point and leaves the others alone. Weak in a quarter of the shots is a 5 or 6, in half of them a 4, in most of them a 3 or lower. A 6 or less without a mistake on the list to explain it is wrong, and so is a 7 or more for something that goes wrong again and again.
@@ -214,7 +214,7 @@ ${earlier?.length ? ' "checked": [{"id": "p1", "now": "fixed", "same" (it is sti
 }
 
 /** Only the repair, for a few shots at a time. Judging a whole video and rebuilding ten shots of it in one answer is more than the free models can do: they judged, and then sent back half a repair. */
-export function repairPrompt({ ep, shots, problems, seen }) {
+export function repairPrompt({ ep, shots, problems, seen, words }) {
   const town = ep.show === 'town', { shots: S } = ep, some = (o, names) => { const e = Object.entries(o || {}).filter(([k]) => names.has(k)); return e.length ? Object.fromEntries(e) : null; }, mine = shots.map((n) => S[n - 1]);
   const used = new Set(mine.flatMap((s) => [s.place, ...(s.props || []).map((p) => p.thing), ...(s.draw || []).map((d) => d.object)])), own = town ? { places: some(ep.places, used), things: some(ep.things, used), creatures: some(ep.creatures, used), dress: some(ep.dress, used) } : { objects: some(ep.objects, used) };
   return `You are the director who saves shots that didn't work. A Short was looked at, and ${shots.length === 1 ? 'one shot has' : `${shots.length} shots have`} mistakes a viewer would notice. Rebuild ${shots.length === 1 ? 'it' : 'each of them'} so that with the sound off a stranger sees exactly what the line says.
@@ -230,7 +230,8 @@ ${shots.map((n) => `SHOT ${n}. The line: ${lineOf(S[n - 1]) || '(nobody talks)'}
   Its data now: ${JSON.stringify({ ...S[n - 1], lines: undefined })}
   ${seen?.get(n) ? `What a viewer sees: ${seen.get(n)}\n  ` : ''}What is wrong: ${problems.filter((p) => p.shots.includes(n)).map((p) => `[${p.level}] ${p.what} It should be: ${p.should}${p.tries ? ' (The data above is already a repair, and it did not work. Do it in another way.)' : ''}`).join(' ')}`).join('\n')}
 
-${HOW(ep)}
+${HOW(ep)}${words ? `
+- "words": [{"shot": 3, "line": 1, "text": "the new line"}] only when what is said is itself the mistake and no picture can solve it. The same person says it, about as long, and it fits the lines around it.` : ''}
 ${town ? `
 WHAT WORKS HERE:
 - "actors" and "props" are replaced whole. Name everybody and everything that has to be in the shot, also what was there already and was good.
@@ -246,7 +247,21 @@ The shape of the data and the only words allowed:
 ${town ? TOWN_SHAPE(Object.keys(ep.places || {})) + '\n' + DESIGN() + '\n' + MAKING() : MAN_SHAPE()}
 
 Work shot by shot. First say in "plan" what a viewer will see, in one sentence, and check that every mistake above is gone in it. Then write the data that shows it. Reply with only this JSON:
-{"shots": [${shots.map((n) => `{"shot": ${n}, "plan": "...", "set": {the fields that change, each one whole}}`).join(', ')}]${town ? ', "swap": [], "add": {}, "places": {}, "cast": [], "things": {}, "creatures": {}' : ', "objects": {}'}}`;
+{"shots": [${shots.map((n) => `{"shot": ${n}, "plan": "...", "set": {the fields that change, each one whole}}`).join(', ')}]${town ? ', "swap": [], "add": {}, "places": {}, "cast": [], "things": {}, "creatures": {}' : ', "objects": {}'}${words ? ', "words": []' : ''}}`;
+}
+/** Only the check of a few repairs, with the shots before and after. */
+export function checkPrompt({ ep, shots, problems }) {
+  return `A Short had mistakes, and somebody tried to repair them. You did not do that. Look whether it worked.
+
+THE STYLE is ${STYLE(ep.show === 'town')}. ${STILLS(ep.show === 'town')}
+The first pictures show the shots as they are NOW. Panels marked "BEFORE" show the same shots before the repair.
+THE WORDS OVER THEM: ${shots.map((n) => `${n}) ${lineOf(ep.shots[n - 1]) || '(nobody talks)'}`).join('\n')}
+
+THE MISTAKES:
+${problems.map((p) => `${p.id} shot ${p.shots.join(', ') || 'all'}: ${p.what} It should be: ${p.should}`).join('\n')}
+
+For each one, first say what the pictures show NOW, then decide. "fixed": a viewer can't see this mistake any more, even if you could imagine something nicer. "same": it is still there. "worse": the repair broke something that was fine before. Be honest: what you call fixed is shown to the owner as repaired.
+Reply with only this JSON, one entry for every mistake: {"checked": [{"id": "${problems[0].id}", "why": "what the pictures show now", "now": "fixed", "same" or "worse"}]}`;
 }
 
 // ---------- the answer ----------
@@ -268,8 +283,8 @@ export function lacking(ep, expect, problems) {
 }
 /** The changes to shots, whatever shape they came in: {"shot": 3, "set": {...}}, the fields next to the number, or a list by number. The smaller models mix these up, and a repair that is dropped for its shape is a mistake that stays in the video. */
 const changes = (v) => (Array.isArray(v) ? v : Object.entries(obj(v)).map(([shot, set]) => ({ shot, set }))).map((f) => { const { shot, set, change, now, why, what, plan, says, ...rest } = obj(f), own = [set, change, now].find((x) => Object.keys(obj(x)).length); return { shot: shotNo(shot), set: { ...obj(own || rest) } }; });
-/** The video with the repairs in it. The words, the voices and the number of shots can't change here, whatever came back. */
-export function repaired(ep, r) {
+/** The video with the repairs in it. The voices and the number of shots can't change here, whatever came back, and the words only with "words". */
+export function repaired(ep, r, words = false) {
   const e = structuredClone(ep), town = e.show === 'town'; r = obj(r);
   if (!town) { const own = Object.fromEntries(Object.entries(obj(r.objects)).filter(([k]) => e.objects?.[k])); if (Object.keys(own).length) { const o = cleanEpisode({ ...e, objects: own }, 'manual').objects; e.objects = { ...e.objects, ...o }; } }
   else {
@@ -281,6 +296,7 @@ export function repaired(ep, r) {
     const looks = arr(r.cast).filter((c) => c?.set && e.cast.some((q) => q.id === c.id && !q.avatar)); if (looks.length) { const clean = cleanEpisode({ ...e, cast: e.cast.map((c) => ({ ...c, ...obj(looks.find((l) => l.id === c.id)?.set) })) }, 'town').cast; for (const l of looks) { const c = e.cast.find((q) => q.id === l.id), q = clean.find((x) => x.id === l.id); if (q) for (const k of ['build', 'skin', 'hair', 'hairColor', 'outfit', 'pattern', 'accent', 'logo', 'top', 'bottom', 'shoes', 'hat', 'eyes', 'extras']) if (k in l.set) { if (q[k] === undefined) delete c[k]; else c[k] = q[k]; } } }
   }
   for (const { shot, set: { lines, ...set } } of changes(r.shots)) { const i = shot - 1, s = e.shots[i]; if (!s || !Object.keys(set).length) continue; const next = inHand(cleanShot({ ...s, ...set }, e.show, e), e); if (town && !(next.actors?.length || next.props?.length || next.crowd) && (s.actors?.length || s.props?.length || s.crowd)) continue; e.shots[i] = { ...next, lines: s.lines, ...(s.lens ? { lens: s.lens } : {}) }; }
+  if (words) for (const w of arr(r.words)) { const l = e.shots[shotNo(w?.shot) - 1]?.lines?.[(+w?.line || 1) - 1], text = str(w?.text, 260); if (l && text && !e.cast.find((c) => c.id === l.who)?.file) l.text = text; } // a narration the owner recorded stays as it is
   return e;
 }
 /** The shots that look different now, for whatever reason. */
@@ -342,6 +358,78 @@ export function undo(now, was, shots) {
   const e = structuredClone(now), put = (k, n) => { if (was[k]?.[n]) e[k] = { ...e[k], [n]: structuredClone(was[k][n]) }; else if (e[k]) delete e[k][n]; };
   for (const n of shots) { const s = was.shots[n - 1]; if (!s) continue; const place = e.shots[n - 1].place; e.shots[n - 1] = structuredClone(s); if (place && place === s.place) { put('dress', place); if (was.places?.[place]) put('places', place); } }
   if (e.dress && !Object.keys(e.dress).length) delete e.dress; return e;
+}
+
+// ---------- Repair all ----------
+/** What can be done about something that was measured, the gentlest change first. Each one is a function that changes one shot. Nobody has to look: the studio tries them and measures again. */
+export function remedies(ep, f) {
+  const s0 = ep.shots[f.shots?.[0] - 1]; if (!s0 || ep.show !== 'town') return []; const cam = (camera, focus) => (s) => { s.camera = camera; s.cut = false; delete s.tight; if (focus) s.focus = focus; }, both = (...l) => (s) => l.forEach((q) => q(s)), out = [];
+  if (f.who) {
+    const me = (s) => s.actors.find((a) => a.who === f.who), stand = (spot) => (s) => { const a = me(s), was = a.spot, other = s.actors.find((q) => q !== a && q.spot === spot); if (other) other.spot = was === spot ? 'right' : was; a.spot = spot; for (const k of ['depth', 'lift']) delete a[k]; };
+    out.push(cam('group'), cam('mid', f.who), cam('wide'), ...['center', 'left', 'right', 'front'].flatMap((q) => [both(stand(q), cam('group')), both(stand(q), cam('mid', f.who))]), both(stand('center'), (s) => { const a = me(s); delete a.on; delete a.back; if (a.size < 0.6) delete a.size; }, cam('group')));
+  } else if (f.prop !== undefined) {
+    const it = (s) => s.props[f.prop], p0 = it(s0); if (!p0) return []; const put = (at, size) => (s) => { const p = it(s); for (const k of ['by', 'put', 'how', 'slide']) delete p[k]; if (['vanish', 'slide out', 'drive by', 'fall'].includes(p.act)) delete p.act; p.at = at; if (size) p.size = size; }, bigger = (size) => (s) => { it(s).size = size; }, hold = (how) => (s) => { const a = s.actors?.find((q) => q.who === it(s).by); if (!a) return; a.do = how; a.face = 'camera'; if (a.then) { delete a.then.do; delete a.then.face; } for (const k of ['how', 'size']) delete it(s)[k]; };
+    const held = p0.by ? [hold('hold up'), hold('carry')] : [], free = ['front', 'left', 'right', 'center'];
+    if (f.how === 'loose') out.push(...held, ...held.map((q) => both(q, cam('group'))), both((s) => { const a = s.actors?.find((q) => q.who === it(s).by); if (a) { a.spot = 'center'; delete a.depth; } }, hold('hold up')), ...free.map((q) => put(q)));
+    else if (f.how === 'small') out.push(...held.map((q) => both(q, cam('mid', p0.by))), bigger('big'), both(bigger('big'), cam('mid')), put('front', 'big'), both(put('front', 'big'), cam('mid')), bigger('giant'), both(put('front', 'giant'), cam('mid')));
+    else out.push(cam('group'), cam('wide'), ...held.map((q) => both(q, cam('group'))), ...free.map((q) => both(put(q), cam('group'))), ...free.map((q) => both(put(q, 'big'), cam('group'))), ...(f.said || p0.key ? [] : [(s) => { s.props.splice(f.prop, 1); if (!s.props.length) delete s.props; }])); // nobody misses a thing that no line names and no picture shows
+  } else if (f.kind === 'empty') out.push(cam('group'), (s) => { delete s.effect; }, cam('wide'), both(cam('group'), (s) => { delete s.effect; s.time = 'day'; }));
+  else if (f.kind === 'still') out.push((s) => { s.move = 'in'; }, (s) => { s.move = 'left'; }, (s) => { s.move = 'in'; s.effect = 'dust'; });
+  else if (f.kind === 'flicker') out.push((s) => { s.cut = false; }, (s) => { delete s.effect; s.cut = false; }, (s) => { delete s.effect; s.cut = false; s.move = 'still'; });
+  else if (/^Silence/.test(f.text)) out.push((s) => { s.pause = Math.min(s.pause ?? 0.2, 0.2); if (s.music === 'none') delete s.music; }, (s) => { s.pause = 0; s.music = 'gentle'; if (s.seconds > 1.4) s.seconds = 1.4; });
+  else if (/said very fast/.test(f.text)) out.push(...[0.94, 0.88, 0.82].map((q) => (s) => { for (const l of s.lines || []) if (l.text.split(/\s+/).length > 5) l.slow = q; }));
+  return out;
+}
+/** What a measured fault is, without its times and quotes, so that it can be found again after a repair. */
+const keyOf = (f) => f.kind || f.text.replace(/"[^"]*"/g, '').replace(/\d[\d.:]*/g, '').replace(/\s+/g, ' ').trim();
+/** Repairs everything a review left behind. First the studio itself does what it can measure, which costs nothing. Then the writer, if there is one, gets the
+ * rest a few at a time, and every repair is looked at again before it counts. "voice" records lines that were reworded. */
+export async function repairAll({ ep, from, engine, time, mix, ask, room, tell, signal, voice }) {
+  const t0 = Date.now(), rec = { ...structuredClone(from), at: t0, why: '', code: undefined }, log = (t) => rec.log.push(t), check = () => { if (signal?.aborted) throw stopped(); }, c = document.createElement('canvas'); c.width = 270; c.height = 480; const g = c.getContext('2d', { alpha: false }); log('Repair all was pressed'); delete rec.waiting;
+  let now = structuredClone(ep), count = 0; const newId = () => 'r' + t0.toString(36) + ++count, done = (f, shots) => rec.problems.push({ id: newId(), shots: shots || [], level: f.level || 'major', kind: f.kind ? 'animation' : f.who || f.prop !== undefined ? 'composition' : 'audio', what: f.text, should: '', seen: 'measured again, and it is gone.', state: 'fixed', tries: 1 });
+  const walk = async (e, tl, a, b, step, say) => { const book = stageBook(), m = meter(); engine.size(270, 480, false); for (let t = a, i = 0; t < b; t += step, i++) { check(); g.setTransform(0.25, 0, 0, 0.25, 0, 0); engine.frame(g, e, tl, t); m.see(c, t); if (t > COVER && t < tl.outro) book.add(engine.look?.()); if (i % 4 === 0) { say?.((t - a) / (b - a)); await pause(); } } return { book, odd: m.faults(e, tl, cutsOf(engine, e, tl)), stage: staging(e, book), rows: m.rows.length }; };
+  const measure = async (say) => { const tl = time(now), r = await walk(now, tl, 0, tl.total, 0.25, say); rec.scanned = r.rows; rec.stage = r.stage; rec.odd = r.odd; rec.heard = hear(now, tl, mix(now, tl)); return r; };
+  const span = (tl, n) => [tl.shots[n - 1].start, tl.shots[n - 1].start + tl.shots[n - 1].dur], seenIn = (book, n) => book.S.get(n - 1)?.people || new Map();
+  /** Tries one change after the other on a shot until its fault is gone. A change that hides somebody or brings another fault doesn't count. */
+  const byItself = async (f) => {
+    const n = f.shots[0], fine = f.kind ? 1 / 60 : 0.25, look = async (e) => { const tl = time(e), [a, b] = span(tl, n); return walk(e, tl, Math.max(a, f.kind ? 0 : COVER + 0.01), Math.min(b, tl.outro) - 0.01, Math.min(fine, (b - a) / 6)); }, all = (r) => [...r.stage, ...r.odd].map(keyOf), was = await look(now), had = all(was), key = keyOf(f), seen0 = seenIn(was.book, n);
+    if (!had.includes(key)) return true; // already gone with another repair
+    for (const change of remedies(now, was.stage.find((q) => keyOf(q) === key) || f)) { check(); const e = structuredClone(now); change(e.shots[n - 1]); if (same(e, now)) continue; const r = await look(e), has = all(r), people = seenIn(r.book, n); if (has.includes(key) || has.some((k) => !had.includes(k)) || [...seen0].some(([who, v]) => v >= 0.2 && (people.get(who) || 0) < 0.2)) continue; now = e; return true; }
+    return false;
+  };
+  const measured = async () => {
+    const tl = time(now), nOf = (t) => tl.shots.findLastIndex((s) => t >= s.start - 1e-6) + 1, film = [...(rec.film?.faults || []), ...rec.odd].filter((f, i, l) => f.t < tl.outro && l.findIndex((q) => q.kind === f.kind && nOf(q.t) === nOf(f.t)) === i).map((f) => ({ ...f, level: 'major', shots: [Math.max(1, nOf(f.t))] })), list = [...rec.stage, ...film]; let ok = 0;
+    for (const [i, f] of list.entries()) { tell(`Repairing what was measured, ${i + 1} of ${list.length}`, 0.1 + (i / list.length) * 0.25); if (await byItself(f)) { done(f, f.shots); ok++; } }
+    // The sound takes one mix for each round, so all its faults are tried together.
+    const key = (f) => keyOf(f) + '|' + (f.shots || []); let left = rec.heard.faults; for (let go = 0; go < 3 && left.some((f) => remedies(now, f)[go]); go++) { tell('Repairing the sound', 0.36); await pause(); const e = structuredClone(now); for (const f of left) { const change = remedies(now, f)[go]; if (change) change(e.shots[f.shots[0] - 1]); } const heard = hear(e, time(e), mix(e, time(e))), still = new Set(heard.faults.map(key)), gone = left.filter((f) => !still.has(key(f))); if (!gone.length || heard.faults.length >= left.length) continue; now = e; rec.heard = heard; for (const f of gone) { done(f, f.shots); ok++; } left = heard.faults; }
+    if (list.length + ok) log(`The studio repaired ${ok} of the faults it measured, and measured each one again`);
+  };
+  tell('Measuring the video', 0); await measure((p) => tell('Measuring the video', p * 0.1)); await measured();
+
+  // The writer repairs what only somebody who can see understands.
+  const question = async (prompt, images, word) => { try { return await ask(prompt, images, word); } catch (e) { if (signal?.aborted || e?.stopped) throw stopped(); if (['rate_limited', 'not_granted', 'bad_key'].includes(e?.code)) { rec.why = e.code === 'rate_limited' ? e.limit?.said || 'The writer is at its limit right now' : 'The writer isn\'t allowed to answer'; rec.code = e.code; } return null; } };
+  const shotsOf = (p) => (p.shots.length ? p.shots : now.shots.map((_, i) => i + 1).filter((_, i, l) => i % Math.ceil(l.length / 6) === 0)); // something that is wrong all through is repaired where it shows
+  const show = (e, shots, note, wide = 2) => { const tl = time(e); return sheets({ engine, ep: e, tl, list: moments(tl, cutsOf(engine, e, tl), Infinity, [], wide).filter((q) => shots.includes(q.shot + 1)), signal, note }); };
+  const mend = async (batch, name, at0) => {
+    for (let go = 0; go < REPAIRS; go++) {
+      const open = batch.filter((p) => p.state !== 'fixed'); if (!open.length) return; check(); tell(name, at0); const shots = [...new Set(open.flatMap(shotsOf))].sort((a, b) => a - b).slice(0, 8), before = now, asked = open.map((p) => ({ ...p, shots: shotsOf(p), tries: go }));
+      const a = await question(repairPrompt({ ep: now, shots, problems: asked, words: true }), await show(now, shots, ''), name); check(); if (rec.why) return; for (const p of open) p.tries++; if (!a) continue;
+      let next; try { next = repaired(now, a, true); if (touched(now, next).length) { await voice?.(next); const tl = time(next); engine.size(540, 960, false); for (const n of touched(now, next)) { g.setTransform(0.25, 0, 0, 0.25, 0, 0); engine.frame(g, next, tl, tl.shots[n - 1].start + tl.shots[n - 1].dur / 2); } } } catch (e) { if (e?.lost || e?.stopped || signal?.aborted) throw e; continue; }
+      const hit = touched(now, next); if (!hit.length) continue; const b = await question(checkPrompt({ ep: next, shots, problems: open }), [...await show(next, shots, ''), ...await show(now, shots, 'BEFORE · ', 1)], 'Checking the repairs'); check(); if (!b) { if (rec.why) return; continue; } // a repair nobody looked at doesn't go in
+      const said = new Map(arr(b.checked || b).filter((q) => q?.id).map((q) => [String(q.id), q])), bad = new Set(), good = []; for (const p of open) { const q = said.get(p.id); if (!q) continue; p.seen = str(q.why, 200); p.back = q.now === 'worse'; if (q.now === 'worse') shotsOf(p).forEach((n) => bad.add(n)); else if (q.now === 'fixed') good.push(p); }
+      now = bad.size ? hit.every((n) => bad.has(n)) ? before : undo(next, before, [...bad]) : next; if (bad.size) log('A repair made things worse and was taken back'); else log(`Repaired ${hit.length === 1 ? 'shot' : 'shots'} ${hit.join(', ')}`); for (const p of good) if (!shotsOf(p).some((n) => bad.has(n))) p.state = 'fixed'; rec.looks++; rec.frames += shots.length * 2;
+    }
+  };
+  let todo = rec.problems.filter((p) => p.state !== 'fixed'); const start = now;
+  if (ask) for (let round = 0; todo.length && !rec.why; round++) {
+    const was = now, first = (p) => Math.min(...shotsOf(p)); todo.sort((a, b) => first(a) - first(b)); for (const p of todo) { p.state = 'open'; p.tries = 0; p.back = false; } const parts = Array.from({ length: Math.ceil(todo.length / BATCH) }, (_, i) => todo.slice(i * BATCH, (i + 1) * BATCH));
+    for (const [i, part] of parts.entries()) if (!rec.why) await mend(part, `Repairing ${todo.length === 1 ? 'the problem' : todo.length + ' problems'}${parts.length > 1 ? `, part ${i + 1} of ${parts.length}` : ''}`, 0.4 + (0.4 * i) / parts.length);
+    log(`${todo.filter((p) => p.state === 'fixed').length} of ${todo.length} problems repaired`); const diff = touched(was, now); if (!diff.length || rec.why) break;
+    await measure((p) => tell('Measuring it again', 0.8 + p * 0.05)); await measured(); if (!rec.marks) break; const tl = time(now), [across, wide, rows] = [[2, 2, 2], [2, 3, 3], [4, 1, 3]].find(([a, , r]) => tl.shots.length <= room * a * r) || [5, 1, 4], list = moments(tl, cutsOf(engine, now, tl), Infinity, [], wide).filter((q) => q.shot < room * across * rows);
+    const a = readReview(await question(reviewPrompt({ ep: now, tl, frames: list, heard: rec.heard, odd: rec.odd, slip: slips(now), stage: rec.stage, seen: new Map(), apart: true, after: diff }), await sheets({ engine, ep: now, tl, list, across, wide, rows, signal, tell: (p) => tell('Scoring the repaired video', 0.86 + p * 0.05) }), 'Scoring the repaired video'), tl.shots.length); check(); if (!a) { rec.why ||= 'The repaired video couldn\'t be scored again, so the scores are from before'; break; }
+    rec.looks++; rec.frames += list.length; rec.marks = a.marks; rec.summary = a.summary; todo = a.problems.filter((p) => !repeats(p, rec.problems.filter((q) => q.state !== 'fixed'))).map((p) => ({ ...p, id: newId(), state: 'open', tries: 0 })); rec.problems.push(...todo); if (todo.length) log(`New: ${todo.length} ${todo.length === 1 ? 'problem' : 'problems'}`); if (round) break; // what a repair broke is repaired too, once
+  }
+  delete rec.film; delete rec.file; await measure((p) => tell('Measuring the last version', 0.93 + p * 0.06)); rec.scenes = [...new Set([...(from.scenes || []), ...touched(ep, now)])].sort((a, b) => a - b); rec.seconds = Math.round((Date.now() - t0) / 1000); return { ep: now, rec, changed: !same(ep, now) };
 }
 
 // ---------- the finished file ----------
