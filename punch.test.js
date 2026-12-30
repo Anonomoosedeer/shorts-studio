@@ -41,3 +41,8 @@ test('nobody in the crowd runs into the camera on the thumbnail', () => {
   const e = town.find((x) => x.shots.some((s) => s.crowdDo === 'run')), s = e.shots.find((x) => x.crowdDo === 'run'), c = coverShot({ ...e, id: 'x', cover: undefined, shots: [s] });
   assert.ok(c.crowd > 0); assert.equal(c.crowdDo, 'hands up'); assert.equal(s.crowdDo, 'run', 'the story itself still runs');
 });
+test('a video that plays again stops right after the last word, and keeps that choice', () => {
+  const e = town[0], card = buildTimeline(e), loop = buildTimeline({ ...e, ending: 'loop' });
+  assert.equal(loop.total, loop.outro); assert.equal(loop.outro, card.outro); assert.ok(card.total - card.outro > 2); assert.deepEqual(loop.asks, []); assert.ok(loop.lines.every((l) => l.line >= 0));
+  assert.equal(styleOf({ ending: 'loop' }).ending, 'loop'); assert.equal(styleOf({ ending: 'x' }).ending, undefined);
+});

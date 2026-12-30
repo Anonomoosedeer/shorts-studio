@@ -25,6 +25,7 @@ export function envelope(pcm, rate) { const h = Math.round(rate / 30), out = [];
 const OUTRO = 2.8; // seconds of end card after the story
 /** What the one who tells the story says over the end card. Nobody says it in a story without words. */
 export function outroLine(ep) {
+  if (ep.ending === 'loop') return null; // nothing after the last word, so the video runs straight back into its start
   const n = new Map(); for (const s of ep.shots) for (const l of s.lines || []) if (l.text) n.set(l.who, (n.get(l.who) || 0) + 1);
   return n.size ? { who: [...n].sort((a, b) => b[1] - a[1])[0][0], text: 'Like, subscribe and comment!' } : null;
 }
@@ -48,6 +49,7 @@ export function buildTimeline(ep, takes) {
     const dur = Math.max(0.7, needs(sh), end - start); shots.push({ start, dur, lines: own }); t = start + dur;
   });
   const outro = t + 0.12, ask = outroLine(ep), L = ask && said(ask, ep.shots.length - 1, -1, outro + 0.15);
+  if (ep.ending === 'loop') return { total: outro, outro, asks: [], shots, lines };
   const asks = ASKS.map(([word], i) => { const w = L?.words.find(([x]) => x.toLowerCase().startsWith(word.toLowerCase())); return w ? w[1] - outro : 0.15 + i * 0.35; }); // each button lands on its word
   return { total: outro + Math.max(OUTRO, L ? L.dur + 0.65 : 0), outro, asks, shots, lines }; // the story ends at outro, the video at total
 }
