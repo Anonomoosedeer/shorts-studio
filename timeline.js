@@ -60,8 +60,8 @@ export function lips(tl, who, t) {
   for (const l of tl.lines) if (l.who === who && t >= l.start - 0.02 && t < l.start + l.dur) for (const [w, a, b] of l.words) if (t >= a && t < b) { const s = w.toLowerCase().replace(/[^a-z]/g, ''); if (!s) return 'e'; const at = Math.min(s.length - 1, Math.floor(clamp((t - a) / Math.max(0.05, b - a)) * s.length)), hit = LIPS.find(([r]) => r.test(s.slice(at))); return hit ? hit[1] : 'e'; } return 'e';
 }
 
-/** The looks captions can have: one bold white word at a time, or none. Without either it is two or three words with the spoken one lit up. */
-export const CAPTIONS = ['one word', 'none'];
+/** The looks captions can have, drawn in captions.js, or none. Without any of them it is two or three words with the spoken one lit up. */
+export const CAPTIONS = ['one word', 'pop', 'box', 'comic', 'neon', 'type', 'none'];
 /** max: how many letters fit in one go. 0 gives every word a caption of its own. */
 export function captionChunks(tl, max = 18) {
   const out = [];

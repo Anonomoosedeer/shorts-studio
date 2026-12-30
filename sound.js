@@ -3,6 +3,7 @@ import { GAIT, casting } from './moves.js';
 import { clamp, seeded } from './timeline.js';
 import { POWERS, timing } from './power-list.js';
 import { plan, whips, scoreOf } from './edit.js';
+import { beats, links, LINK_SOUND } from './punch.js';
 import { isFight, fightSounds } from './fight-list.js';
 import { BUILT } from './design.js';
 import { freeAt, TUGS } from './power-list.js';
@@ -146,6 +147,9 @@ export function mixSound(ep, tl) {
   if (town) {
     const play = (k, at, g, pan = 0) => add(fx, vary(once('fx' + k, SOUNDS[k]), 0.92 + rnd() * 0.17), at, g, pan), jumps = whips(ep, tl), side = (a) => (/left/.test(a.spot) ? -0.35 : /right/.test(a.spot) ? 0.35 : 0);
     for (const si of jumps) play('whoosh', tl.shots[si].start - 0.2, 0.2, si % 2 ? 0.3 : -0.3); // under every whip pan
+    for (const [si, k] of links(ep, tl)) play(LINK_SOUND[k], tl.shots[si].start - (k === 'flash' ? 0.02 : k === 'glow' ? 0.1 : 0.18), { whoosh: 0.17, swish: 0.13, thud: 0.2, shimmer: 0.05 }[LINK_SOUND[k]]); // and one for every other way into a scene
+    // Under every word the camera hits: a soft low thump. The twist gets a long breath in before it, and a deep one on it.
+    for (const b of beats(ep, tl)) if (b.kind === 'twist') { add(fx, once('breath', () => vary(DRUM.swell(), 0.8)), Math.max(0, b.t - 1.38), 0.2); add(fx, once('drop', () => filter(SOUNDS.boom(), 0, 500)), b.t - 0.02, 0.34); } else add(fx, once('beat', () => filter(SOUNDS.boom(), 0, 700)), b.t - 0.02, 0.07 + 0.1 * b.k);
     plan(ep, tl).forEach((cuts, si) => { const sh = ep.shots[si], s = tl.shots[si]; if (si && !sh.sound && ((cuts[0].move || sh.move) === 'punch')) add(fx, once('hit', () => filter(SOUNDS.boom(), 0, 900)), s.start - 0.02, 0.13); });
     ep.shots.forEach((sh, si) => { const s = tl.shots[si], turn = (a) => (a.then?.at !== undefined ? a.then.at * s.dur : s.lines.length > 1 ? s.lines.at(-1).start - s.start - 0.1 : s.dur * 0.5);
       (sh.actors || []).slice(0, 4).forEach((a, ai) => { if (quietFight(sh, a)) return; const act = (k, from, to) => { const m = MOVES[k]; if (!m || sh.sound === m[0]) return; for (let t = from + m[2] + ai * 0.07; t < to - 0.05; t += m[3] || 99) play(m[0], s.start + t, m[1], side(a)); }; act(a.do, 0, a.then?.do ? turn(a) : s.dur); if (a.then?.poof) play('poof', s.start + turn(a) - 0.05, 0.16, side(a)); else if (a.then?.do) act(a.then.do, turn(a), s.dur); }); });

@@ -45,3 +45,5 @@ for (const [id, words, place] of [['starter-hiccup', 'while the oven was on', 'b
 { let whole = false; for (const s of STARTERS.find((e) => e.id === 'starter-finish')?.shots || []) { const red = (p) => p.thing === 'box' && p.color === '#b5523b'; if ((s.lines || []).some((l) => l.text.includes('the last brick'))) whole = true; const big = (s.props || []).filter((p) => red(p) && p.size === 'giant'); if (big.length) s.props = [{ ...big[0], thing: whole ? 'brick wall' : 'wall with a hole', at: 'back' }, ...s.props.filter((p) => !big.includes(p))]; if (s.place === 'lake' && s.props) s.props = s.props.filter((p) => p.thing !== 'puddle'); for (const p of s.props || []) if (red(p)) { p.thing = 'brick'; p.size = 'small'; } } }
 // The writer's first finished stories. They wait on the shelf, not among the examples.
 STARTERS.push(...STOCK);
+// Most people watch without sound, so the ready-made stories say their words on the picture too: comic strips for the fights, typed out for the mysteries.
+for (const e of STARTERS) if (e.show === 'town' && e.clean && !e.captions) e.captions = e.shots.some((s) => s.fight) ? 'comic' : e.music === 'mystery' ? 'type' : 'pop';

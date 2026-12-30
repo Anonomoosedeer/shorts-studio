@@ -38,6 +38,7 @@ const REACT = { happy: 'shocked', flat: 'shocked', sad: 'crying', worried: 'shoc
 function framed(ep, s, side) {
   const q = structuredClone(s), odd = (q.props || []).some((p) => ['big', 'giant'].includes(p.size) && !p.by) || (q.actors || []).some((a) => a.size > 1.3), up = (q.actors || []).some((a) => a.do === 'hold up'); q.camera = 'group'; delete q.tight; delete q.badge; if (q.effect === 'flash' || q.effect === 'dark') q.effect = 'none';
   for (const p of q.props || []) if (p.by && p.how !== 'head' && q.actors.some((a) => a.who === p.by && a.do === 'hold up')) p.size = 'giant'; for (const a of q.actors || []) if (['run', 'walk', 'walk away', 'carry run', 'limp', 'sneak'].includes(a.do)) a.stay = true;
+  if (q.crowd && ['run', 'walk', 'walk away', 'carry run', 'limp', 'sneak', 'panic'].includes(q.crowdDo)) q.crowdDo = 'hands up'; // the camera is so near that a running crowd would run right into it
   const two = (q.actors || []).filter((a) => !a.on && !a.lift); if (two.length === 2) { const small = (a) => ['tiny', 'kid'].includes(ep.cast.find((c) => c.id === a.who)?.build) || a.size < 0.9, [l, m] = /left/.test(two[1].spot) || /right/.test(two[0].spot) ? [two[1], two[0]] : two; l.xz = [-0.62, small(l) && !small(m) ? 0.7 : 0]; m.xz = [0.62, small(m) && !small(l) ? 0.7 : 0]; }
   q.lens = cam(odd ? 0.7 : up ? 0.35 : 0.5, 5 * side, 0.3 * side, { crop: odd ? 0.2 : up ? 0.3 : 0.38, top: up ? 0.38 : odd ? 0.3 : 0.2, fov: odd ? 66 : 62 }); return q;
 }

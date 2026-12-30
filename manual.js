@@ -1,6 +1,8 @@
 // "Field manual": prints an episode as pages from an old two-ink manual. Objects are drawn from simple
 // shapes the writer describes, and their parts can turn and slide, so a trick can be shown working.
 import { COVER, coverAt } from './cover.js';
+import { keysOf } from './punch.js';
+import { chunksFor, drawWords, isStyle } from './captions.js';
 import { clamp, lerp, ease, shotAt, captionChunks, drawCaption, drawTitle, drawOutro } from './timeline.js';
 export const INK = { paper: '#F1E7D0', light: '#F8F1E0', ink: '#232E1F', green: '#A5B07A', rust: '#DB5A2E', gold: '#E9B53C', khaki: '#D3BF93', steel: '#C3C8B0', brown: '#A9784A', blue: '#8FB4BE', cream: '#FBF6E8' };
 const col = (c, d) => INK[c] || (/^#[0-9a-f]{6}$/i.test(c || '') ? c : d);
@@ -24,7 +26,7 @@ const box = (g, x, y, w, h, r) => { const p = new Path2D(); p.roundRect(x, y, w,
 
 export async function createManual() {
   await Promise.all([document.fonts.load('80px Saira'), document.fonts.load('80px Barlow')].map((p) => p.catch(() => {})));
-  const D = 'Saira', B = 'Barlow'; let page = null, memo = null, chunks = null, single = false, W = 1080;
+  const D = 'Saira', B = 'Barlow'; let page = null, memo = null, chunks = null, keys = null, single = false, W = 1080;
   function paper() {
     if (page) return page; const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const g = c.getContext('2d'); g.fillStyle = INK.paper; g.fillRect(0, 0, 1080, 1920);
     let q = 7; const r = () => (q = (q * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 5200; i++) { g.fillStyle = r() < 0.5 ? 'rgba(120,100,60,.055)' : 'rgba(255,255,255,.12)'; const z = 1 + r() * 3; g.fillRect(r() * 1080, r() * 1920, z, z); }
@@ -51,7 +53,7 @@ export async function createManual() {
     frame(g, ep, tl, t) {
       const card = t - tl.outro; if (card > 0) t = tl.outro; // the last picture holds under the end card
       const opening = t < COVER; if (opening) ({ t } = coverAt(ep, tl, t)); // the page opens big, as its own thumbnail
-      if (memo !== tl || single !== (ep.captions === 'one word')) { memo = tl; single = ep.captions === 'one word'; chunks = captionChunks(tl, single ? 0 : 18); } const si = shotAt(tl, t), sh = ep.shots[si], ts = tl.shots[si], prev = ep.shots[si - 1], u = t - ts.start, f = clamp(u / ts.dur);
+      if (memo !== tl || single !== (isStyle(ep.captions) && ep.captions)) { memo = tl; single = isStyle(ep.captions) && ep.captions; keys = keysOf(tl); chunks = single ? chunksFor(tl, single) : captionChunks(tl, 18); } const si = shotAt(tl, t), sh = ep.shots[si], ts = tl.shots[si], prev = ep.shots[si - 1], u = t - ts.start, f = clamp(u / ts.dur);
       g.save(); g.drawImage(paper(), 0, 0); const first = (opening || t < Math.min(3.4, tl.shots[0].dur + (tl.shots[1]?.dur || 0))) && (ep.bigTitle || []).length; const intro = ease(0, 0.28, u);
       if (!first && sh.fig) { text(g, 'FIG. ' + si, 90, 300, 58, { align: 'left' }); text(g, String(sh.fig).slice(0, 30).toUpperCase(), 90, 356, 44, { align: 'left', font: B, color: '#55604A', max: 700 }); }
       // the drawing area: 1000 wide, 800 high, starting at (40, 430)
@@ -68,7 +70,7 @@ export async function createManual() {
       if (sh.timeline?.length) { const L = sh.timeline.slice(0, 5), y = 760; g.save(); g.strokeStyle = INK.ink; g.lineWidth = 8; g.lineCap = 'round'; const e = ease(0.02, 0.75, f); g.beginPath(); g.moveTo(130, y); g.lineTo(130 + 820 * e, y); g.stroke(); L.forEach((q, i) => { const x = L.length > 1 ? 160 + (760 * i) / (L.length - 1) : 540, on = ease((0.72 * i) / L.length, (0.72 * i) / L.length + 0.08, f); if (on <= 0) return; g.globalAlpha = on; print(g, pathOf({ circle: [x, y, 24] }), { fill: INK.rust, density: 0 }); const up = i % 2 ? 1 : -1; text(g, String(q.year || '').slice(0, 9), x, y + up * 96, 78, { halo: true, max: 250 }); text(g, String(q.text || '').slice(0, 26), x, y + up * 166, 42, { font: B, halo: true, max: 300 }); }); g.restore(); }
       if (sh.stamp) { const p = ease(0.55, 0.63, f); if (p > 0) { const s = String(sh.stamp).slice(0, 18).toUpperCase(); g.save(); g.translate(540, 430 + num(sh.stampY, 640)); g.rotate(-0.11); g.scale(1.6 - 0.6 * p, 1.6 - 0.6 * p); g.globalAlpha = p; g.font = `76px ${D}`; const w = Math.min(860, g.measureText(s).width) + 60; g.fillStyle = INK.light; const b = box(g, -w / 2, -62, w, 124, 8); g.fill(b); g.strokeStyle = INK.rust; g.lineWidth = 8; g.stroke(b); text(g, s, 0, 4, 76, { color: INK.rust, max: 860 }); g.restore(); } }
       if (opening) { g.translate(540, 330); g.scale(1.12, 1.12); g.translate(-540, -350); } if (first) drawTitle(g, ep.bigTitle, { font: D, main: INK.ink, accent: INK.rust, draw: (c, s, x, y, size, fill) => text(c, s, x, y - 20, size * 0.92, { color: fill, max: 900 }) });
-      if (!opening && !(card > 0) && ep.captions !== 'none') drawCaption(g, chunks, t, single ? { x: 520, y: 1300, size: 130, font: B, on: '#fff', stroke: '#000', upper: true, one: true } : { x: 520, y: 1300, size: 78, font: B, on: '#FFD25A', stroke: '#1C2518' }); g.restore(); if (card > 0) drawOutro(g, card, D, tl.asks);
+      if (!opening && !(card > 0) && single) drawWords(g, single, chunks, t, { x: 520, y: 1300, size: 0.85, font: B, accent: ep.accent, keys }); else if (!opening && !(card > 0) && ep.captions !== 'none') drawCaption(g, chunks, t, { x: 520, y: 1300, size: 78, font: B, on: '#FFD25A', stroke: '#1C2518' }); g.restore(); if (card > 0) drawOutro(g, card, D, tl.asks);
     },
   };
 }
