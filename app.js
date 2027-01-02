@@ -16,6 +16,7 @@ import * as W from './writer.js';
 import { readAnswer, finished } from './answer.js';
 import { GEAR } from './gear.js';
 import * as M from './maker.js';
+import { agentPanel } from './agent-screen.js';
 import * as YT from './youtube.js';
 import * as AI from './brain.js';
 import { readLink, player, asVideo, cleanLike, likeNote, watchLike, cleanLearned, learnedNote, wishText } from './like.js';
@@ -217,6 +218,8 @@ function ownScript() {
   return h('details', { class: 'box', open: !!pasted }, h('summary', { text: 'Use my own script' }), h('div', { class: 'in' }, h('label', { for: 'paste' }, h('span', { class: 'note lead', text: 'Type or paste one line for each picture. Start a line with a name to let somebody else talk. The studio picks the places, actions, faces, things and camera.' }), t),
     h('button', { class: 'go', text: 'Turn it into a video', onclick: () => { m.classList.remove('bad'); const got = M.fromPaste(t.value.trim(), readAnswer); if (!got) return bad('Write at least three lines first.'); try { adopt(got.raw, got.raw.objects ? 'manual' : 'town', got.kind === 'video' ? got.script : null); pasted = ''; } catch (e) { bad(errText(e)); } } }), m));
 }
+
+agentPanel($('agent'), { h, fill, mem, things: WORDS.thing, drawable: M.drawable, make: (t) => adopt(M.stage(t.lines, t), 'town') });
 
 // ---------- asking Claude ----------
 /** One photo of each place a story brought along: the way most shots show it, and from further back. */
@@ -626,7 +629,7 @@ document.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { con
 document.querySelector('.tabs').onkeydown = (ev) => { const all = [...document.querySelectorAll('[data-tab]')], i = all.indexOf(ev.target), to = { ArrowRight: all[(i + 1) % all.length], ArrowLeft: all.at(i - 1), Home: all[0], End: all.at(-1) }[ev.key]; if (i < 0 || !to) return; ev.preventDefault(); to.focus(); to.click(); };
 let sure = 0; $('del').onclick = () => { if (Date.now() - sure > 4000) { sure = Date.now(); $('del').textContent = 'Sure? Tap again to delete'; setTimeout(() => { $('del').textContent = 'Delete this video'; }, 4000); return; } sure = 0; if (eps.size < 2) { say('Keep at least one video here.'); return; } const id = cur, starter = STARTERS.some((s) => s.id === id), shelved = ep().ready; eps.delete(id); if (shelved) { offShelf(id); setTimeout(work, 1500); } undo = undo.filter((u) => u[0] !== id); if (starter) { gone.add(id); mem.set('gone', [...gone]); } keepLocal(); films.delete(id); dropFilm(id); delete reviews[id]; keepReviews(); if (db) db.doc('reviews/' + id).delete().catch(() => {}); if (db) db.doc('episodes/' + id).delete().catch(() => {}); open([...eps.keys()][0]); showView('home'); };
 function fold(v) { showView(v ? 'new' : 'work'); showLine(); if (v) { if (!$('found').childElementCount) ready(); showDesk(); if (!sample && !SOLO) think('Waiting for Claude. If nothing changes, writing isn\'t available in this view.'); } } $('new').onclick = () => fold(true); $('close').onclick = () => { if (!running) hush(); showView('home'); };
-document.querySelectorAll('[data-show]').forEach((b) => { b.onclick = () => { show = b.dataset.show; document.querySelectorAll('[data-show]').forEach((q) => q.setAttribute('aria-pressed', String(q === b))); $('topic').placeholder = alone() && show === 'town' ? 'chores, noise, a cloud, a shop' : show === 'town' ? 'A town where the moon is on a timer' : 'A tool miners, sailors or doctors used to carry'; $('found').replaceChildren(); think(''); ready(); showDesk(); }; });
+document.querySelectorAll('[data-show]').forEach((b) => { b.onclick = () => { show = b.dataset.show; $('agent').hidden = show !== 'town'; document.querySelectorAll('[data-show]').forEach((q) => q.setAttribute('aria-pressed', String(q === b))); $('topic').placeholder = alone() && show === 'town' ? 'chores, noise, a cloud, a shop' : show === 'town' ? 'A town where the moon is on a timer' : 'A tool miners, sailors or doctors used to carry'; $('found').replaceChildren(); think(''); ready(); showDesk(); }; });
 
 // ---------- the writer's key, when the studio runs on its own page ----------
 let keyOpen = false;

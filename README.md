@@ -6,7 +6,17 @@ Make 3D shorts on your own phone, tablet or computer. It runs in the browser and
 
 In this repository on GitHub: **Settings → Pages → Deploy from a branch → `main`, `/ (root)` → Save**. After a minute or two the address is shown there. Open it on each device, then use *Add to Home Screen* (iPhone, iPad) or *Install* (Chrome, Edge).
 
+## The Story agent
+
+Press *New video*. The Story agent writes whole stories by itself, on your device: no key, no account, no limit, and no internet.
+
+- Say what it should be about, or pick a kind: funny, spooky, adventure, heartfelt, mystery or action. Under *Make it yours* you choose who tells it, who it's about and their names, the place, the important object, what somebody always says, how it starts and ends, and words to leave out. Save the choices as a style to use them again.
+- It shows three stories. Take one, then shape the script before anything is drawn: another start, problem or ending, funnier, scarier, longer, or your own words in any line. *Undo* goes back.
+- Its stories are made from eighteen that were written for it, each with four starts, two problems and five endings. It picks names, places, things and kinds of story out of your idea, but it can't make up a plot about anything at all. That is what the writer below is for.
+
 ## Turn on the writer
+
+This is a second, separate writer, and you don't need it for the Story agent.
 
 Press *New video*, open *Turn on the writer* and paste a free Google Gemini key from [aistudio.google.com/apikey](https://aistudio.google.com/apikey), once per device. After that the studio writes whole stories by itself, changes them when you ask, and watches every video back.
 

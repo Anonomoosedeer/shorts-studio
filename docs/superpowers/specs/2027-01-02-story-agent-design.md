@@ -19,4 +19,4 @@
 
 **Not doing.** Understanding any idea, 2 minute stories, the "Strange old gear" show.
 
-**My calls.** Six kinds with three stories each, two problems, four openings and five endings per story. 60 or 80 seconds.
+**My calls.** Six kinds with three stories each, two problems, four openings and five endings per story. About 90 seconds, or a bit longer on request: written out, the stories needed the room, and any line can be cut.

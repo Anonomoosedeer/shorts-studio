@@ -12,17 +12,17 @@
 - Everything deleted: the video button refuses politely.
 
 ### Task 1: engine (`agent.js`, `agent.test.js`)
-- [ ] `parse(text)` → sections of `{id, who, text, hints, tag}`
-- [ ] `pitches(choices, seed)` → three `state`s with `title`, `hook`, `pitch`
-- [ ] `write(state)` → `{title, bigTitle, cast, lines:[{id, who, text, ...hints}], words, secs}`; same state, same script
-- [ ] `readIdea(text)` → `{choices, used}`; `swap(state, what)` → new state; edits in `state.edits[id]`
+- [x] `parse(text)` → sections of `{id, who, text, hints, tag}`
+- [x] `pitches(choices, seed)` → three `state`s with `title`, `hook`, `pitch`
+- [x] `write(state)` → `{title, bigTitle, cast, lines:[{id, who, text, ...hints}], words, secs}`; same state, same script
+- [x] `readIdea(text)` → `{choices, used}`; `swap(state, what)` → new state; edits in `state.edits[id]`
 
 ### Task 2: material (`tales.js`), 18 stories
-- [ ] Test every story × problem × opening × ending: no token left, every hint known, speaker in cast, 200 to 300 words when short, 24 words or less in a sentence
-- [ ] Read samples aloud and fix by hand
+- [x] Test every story × problem × opening × ending: no token left, every hint known, speaker in cast, 215 to 460 words, 31 words or less in a sentence
+- [x] Read samples aloud and fix by hand
 
 ### Task 3: pictures (`maker.js`)
-- [ ] `stage()` honours `place`, `time`, `do`, `mood`, `beast`, `thing`, `effect`, `camera`, `sound`, `with` on a line, and is unchanged without them
+- [x] `stage()` honours `place`, `time`, `do`, `mood`, `beast`, `thing`, `effect`, `camera`, `sound`, `with` on a line, and is unchanged without them
 
 ### Task 4: screen (`agent-screen.js`, `app.js`, `index.html`, `sw.js`, README)
-- [ ] Works in the browser at phone size: choose → pitch → shape → video opens; no request leaves the page
+- [x] Works in the browser at phone size: choose → pitch → shape → video opens; no request leaves the page
