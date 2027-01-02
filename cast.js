@@ -6,6 +6,7 @@ import { readModel, sortPieces, packModel, LIMBS, LIMB_NAMES } from './avatar-im
 import { wardrobe, washedOut, faceSlot, crowdPick, chance } from './avatar.js';
 import { CREATURES, genies, recipeOf } from './creatures.js';
 import { MAIN, isMain } from './pack.js';
+import { passers } from './edit.js';
 
 const isBeast = (c, own) => !!c.kind && (CREATURES.includes(c.kind) || !!own?.[c.kind] || !!recipeOf(c.kind, own)); // everybody else is a person, and every person is an avatar
 const ALL = 'avatars', recs = new Map(), live = new Map(), open = new Set(), shown = new Set(), folds = new Set(); // recs: what is saved. live: the shapes in memory.
@@ -70,7 +71,7 @@ async function remove(r) { if (r.ready) { hidden.add(r.id); hide(); } recs.delet
 
 /** Stops a video being made with the wrong character standing in. */
 export async function ready(ep) {
-  refresh(); const crowd = ep.show === 'town' ? ep.shots.reduce((n, s) => Math.max(n, Math.min(8, Math.round(s.crowd || 0))), 0) : 0, plays = ep.show === 'town' ? wardrobe.playing(ep) : new Map(), all = [...plays.values(), ...(crowd ? [false, true].flatMap((k) => crowdPick(crowd, ep, k)).map((q) => q.split('#')[0]) : [])]; filming = new Set(all); for (const id of all) if (!live.has(id)) { asked.delete(id); want(id); }
+  refresh(); const crowd = ep.show === 'town' ? ep.shots.reduce((n, s) => Math.max(n, Math.min(8, Math.round(s.crowd || 0)), passers(ep, s).length), 0) : 0, plays = ep.show === 'town' ? wardrobe.playing(ep) : new Map(), all = [...plays.values(), ...(crowd ? [false, true].flatMap((k) => crowdPick(crowd, ep, k)).map((q) => q.split('#')[0]) : [])]; filming = new Set(all); for (const id of all) if (!live.has(id)) { asked.delete(id); want(id); }
   const until = Date.now() + 60000; while ((loading || waiting || (db && !heard)) && Date.now() < until) await new Promise((r) => setTimeout(r, 200));
   for (const c of ep.cast) if (c.avatar && !wardrobe.has(c.avatar)) throw new Error(recs.has(c.avatar) ? `${c.name}'s avatar hasn't loaded. Reload the page and try again.` : `${c.name}'s avatar isn't here any more. Choose another one under Characters.`);
   if (ep.show === 'town') for (const c of ep.cast) if (!isBeast(c, ep.creatures) && !wardrobe.has(plays.get(c.id))) throw new Error(`Nobody has loaded to play ${c.name}. Reload the page, or add an avatar under Characters.`);
