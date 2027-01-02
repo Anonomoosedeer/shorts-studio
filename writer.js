@@ -814,8 +814,8 @@ export function direct(ep, script = []) {
   let run = 0, push = 0, turnOf = 0; S.forEach((s, i) => {
     const p = S[i - 1]; if (!p) return; const alone = (q) => (q.actors || []).map((a) => a.who).join(), twin = p.place === s.place && (p.camera || 'group') === (s.camera || 'group') && (alone(p) === alone(s) || NEAR.includes(s.camera));
     const samey = i > 1 && [S[i - 2], p, s].every((q) => (q.camera || 'group') === (s.camera || 'group')); if ((twin || samey) && plainShot(s) && s.actors?.length) { const was = [p.camera || 'group', S[i - 2]?.camera], many = s.actors.length > 1; s.camera = (many ? ['mid', 'group', 'close', 'face'] : ['close', 'mid', 'group', 'low']).find((c) => !was.includes(c)); if (NEAR.includes(s.camera) && !s.focus) { const w = (s.lines || [])[0]?.who, on = s.actors.map((a) => a.who); s.focus = on.includes(w) ? w : on[i % on.length]; } }
-    // the same slow push in, over and over, puts people to sleep
-    push = (s.move || 'in') === 'in' ? push + 1 : 0; if (push > 2) { s.move = ['left', 'out', 'right'][run++ % 3]; push = 0; }
+    // moving in is what the most watched stories do four times in five; the fifth one goes another way
+    push = (s.move || 'in') === 'in' ? push + 1 : 0; if (push > 4) { s.move = ['left', 'out', 'right'][run++ % 3]; push = 0; }
     // three shots of somebody just standing: let the feeling do something
     if ((s.actors || []).length && [S[i - 2], p, s].every((q) => (q?.actors || []).length && q.actors.every((a) => a.do === 'stand' && !a.then))) { const a = s.actors[0], r = REACT[a.mood]; if (r) a.then = { at: 0.45, do: r[turnOf++ % r.length] }; }
   });

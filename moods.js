@@ -13,13 +13,13 @@ export const MOODS = {
 };
 export const MOOD_OF = { shop: 'homely', classroom: 'fresh', bedroom: 'homely', kitchen: 'homely', office: 'dusty', stage: 'navy', 'school hallway': 'fresh', 'living room': 'amber', 'pink bedroom': 'candy', barbershop: 'homely', bakery: 'amber', treehouse: 'amber', staircase: 'homely', 'hospital room': 'fresh', diner: 'candy', library: 'amber', museum: 'cool', 'castle hall': 'cool', train: 'amber', supermarket: 'fresh' };
 /** Outdoors: the hour sets the colour. shade and shine work as above. */
-export const HOURS = { day: ['#8294cc', '#fffaf0'], sunset: ['#7f7ccc', '#ffeacc'], night: ['#7488c4', '#fff8ec'], grey: ['#8fa2bc', '#f6f8fa'], green: ['#4fae8a', '#f4ffc8'], space: ['#8f9ff0', '#ffffff'] };
+export const HOURS = { day: ['#9a92b8', '#fff3df'], sunset: ['#7f7ccc', '#ffeacc'], night: ['#7488c4', '#fff8ec'], grey: ['#8fa2bc', '#fbf4ea'], green: ['#4fae8a', '#f4ffc8'], space: ['#8f9ff0', '#ffffff'] };
 /** Everyday rooms are lit by one thing you can point at: the window by day, a lamp or the moon by night. Everything else falls into cool shadow, so the hour reads at a glance and whites stay white.
  * key: that light [colour, strength, sideways, height, depth], fill: [from above, off the floor, strength], room: how much the room lights itself, back: edge light from the window side [colour, strength],
  * bulb: how bright the lamps look, wall: the lamp's own glow on the wall behind it [colour, strength]. */
 export const EVERYDAY = ['amber', 'dusty', 'homely', 'fresh'];
 export const MOTIVES = {
-  window: { key: ['#fff6e8', 2.2, 6.5, 6.5, 7.4], fill: ['#e6ebfa', '#c4b3a2', 0.95], room: 0.42, back: ['#dcebff', 0.9], front: ['#eef4ff', 0.24], bulb: 0.9, wall: ['#ffffff', 0], shade: '#7f93c4', shine: '#fffdf8', exposure: 0.95, sat: 1.06, glow: 0.3, bright: 1.25, vignette: 0.13, beam: 0.34 },
+  window: { key: ['#ffe7c4', 2.3, 6.5, 6.5, 7.4], fill: ['#e6ebfa', '#c4b3a2', 0.95], room: 0.42, back: ['#dcebff', 0.9], front: ['#eef4ff', 0.24], bulb: 0.9, wall: ['#ffffff', 0], shade: '#9490b0', shine: '#fff5e4', exposure: 0.9, sat: 1.1, glow: 0.34, bright: 1.2, vignette: 0.13, beam: 0.34 },
   sundown: { key: ['#ffb274', 3.7, 7, 4, 7.4], fill: ['#cdbfe6', '#b48c84', 0.85], room: 0.34, back: ['#ff9c5a', 1.6], front: ['#d6dcf4', 0.42], bulb: 0.8, wall: ['#ffffff', 0], shade: '#6a7cc6', shine: '#fff3e2', exposure: 0.95, sat: 1.05, glow: 0.42, bright: 1.1, vignette: 0.16, beam: 0.5 },
   overcast: { key: ['#e6eef8', 2.0, 6, 6.5, 7.5], fill: ['#c6d2e0', '#8f9096', 0.75], room: 0.4, back: ['#dbe8f8', 0.9], front: ['#e6eef8', 0.36], bulb: 0.7, wall: ['#ffffff', 0], shade: '#8495b4', shine: '#f8fbff', exposure: 0.95, sat: 0.86, glow: 0.3, bright: 1.2, vignette: 0.16, beam: 0.1 },
   lamp: { spot: ['#ffe0b8', 42], key: ['#7f9dff', 0.22, 7, 7, 3], fill: ['#5a6c9c', '#1a1f34', 0.36], room: 0.16, back: ['#8fb0ff', 1.0], front: ['#c3cdec', 0.42], bulb: 2.4, wall: ['#ffc088', 2.6], shade: '#7286bc', shine: '#fff8ec', exposure: 1.0, sat: 1.04, glow: 0.7, bright: 1.0, vignette: 0.21, beam: 0 },

@@ -22,7 +22,7 @@ Press *New video*, open *Turn on the writer* and paste a free Google Gemini key 
 
 - **Look**: Studio, Comic book, Storybook, Only red, Neon night, Golden hour, Candy or Old tape. Looks are for 3D stories.
 - **Words**: Big word, Pop, Moving box, Comic, Neon, Typed out, or none. The words that matter get their own colour or size.
-- **Energy**: Calm, Lively or Wild. The studio finds the words that matter and the twist, and the camera and the sound land on them. When the story goes somewhere new, the picture can change with a circle, stripes, a zoom, a spin, a flash or a glow. Wild does this more often. Wild and the Comic book look also write sounds like BOOM! on the picture, as long as a style of words is on.
+- **Energy**: Calm, Lively or Wild. The studio finds the words that matter and the twist, and the camera and the sound land on them. When the story goes somewhere new, the picture can change with a circle, stripes, a zoom, a spin, a flash or a glow. Wild does this more often. Calm also holds every picture longer, keeps the camera level and leaves out the people who otherwise go about their day in the street. Wild and the Comic book look also write sounds like BOOM! on the picture, as long as a style of words is on.
 - **Ending**: a 3-second card that asks people to like, subscribe and comment, or straight back to the start, which gives nobody a reason to swipe away.
 - *Use this style for every new video* remembers your choice on this device.
 
